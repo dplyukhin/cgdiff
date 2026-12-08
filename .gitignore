@@ -1,0 +1,7 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+cgdiff-out/
+# Written by `codeql pack install` on first run; it resolves to the bundle's libraries.
+codeql-pack.lock.yml

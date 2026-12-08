@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cgdiff</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#9198a1);--rule:light-dark(#d1d9e0,#3d444d);--panel:light-dark(#f6f8fa,#151b23);--group:light-dark(#f6f8fa,#1b222c);--edge:light-dark(#8c959f,#6e7681);--hit:#0969da}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 16px;border-bottom:1px solid var(--rule);background:var(--panel)}
+h1{margin:0;font-size:15px;font-weight:600}
+#stats{color:var(--mute)}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-left:auto}
+.controls label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.sw{display:inline-block;width:12px;height:12px;border:1.5px solid;border-radius:3px}
+input[type=search],button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:4px 8px}
+input[type=search]{width:15em}
+button{cursor:pointer}
+#cy{flex:1;min-height:0;position:relative}
+#message{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);padding:16px;text-align:center}
+#tip{position:fixed;z-index:10;max-width:min(560px,92vw);padding:8px 10px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .18);font-size:13px;pointer-events:none}
+#tip .name{font-weight:600;overflow-wrap:anywhere}
+#tip .dim{color:var(--mute);overflow-wrap:anywhere}
+#tip code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
+#tip ul{margin:4px 0 0;padding-left:18px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">cgdiff</h1>
+  <span id="stats"></span>
+  <div class="controls">
+    <label><input type="checkbox" data-status="added" checked><i class="sw" style="background:#d3f9d8;border-color:#2b8a3e"></i>added</label>
+    <label><input type="checkbox" data-status="removed" checked><i class="sw" style="background:#ffe3e3;border-color:#c92a2a;border-style:dashed"></i>removed</label>
+    <label><input type="checkbox" data-status="modified" checked><i class="sw" style="background:#fff3bf;border-color:#e67700"></i>body changed</label>
+    <label><input type="checkbox" data-status="context" checked><i class="sw" style="background:#f1f3f5;border-color:#adb5bd"></i>unchanged</label>
+    <label><input type="checkbox" id="external" checked>external calls</label>
+    <input type="search" id="search" placeholder="Search functions" aria-label="Search functions">
+    <button id="fit" type="button">Fit</button>
+  </div>
+</header>
+<div id="cy"><div id="message" hidden></div></div>
+<div id="tip" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.35.0/dist/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape-elk@2.4.0/dist/cytoscape-elk.js"></script>
+<script>
+{
+const DATA = __CGDIFF_DATA__;
+
+const STATUS = {
+  added: {fill: '#d3f9d8', border: '#2b8a3e', text: 'added'},
+  removed: {fill: '#ffe3e3', border: '#c92a2a', text: 'removed'},
+  modified: {fill: '#fff3bf', border: '#e67700', text: 'body changed'},
+  context: {fill: '#f1f3f5', border: '#adb5bd', text: 'unchanged'},
+};
+const EDGE_TEXT = {added: 'new call', removed: 'removed call', context: 'unchanged call'};
+const MAX_SITES = 8;
+const FONT = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+
+const $ = id => document.getElementById(id);
+// Cytoscape needs plain colours, so resolve the theme's light-dark() values.
+const probe = document.body.appendChild(document.createElement('div'));
+probe.hidden = true;
+const css = name => { probe.style.color = `var(${name})`; return getComputedStyle(probe).color; };
+const s = DATA.meta.stats;
+document.title = DATA.meta.title + ' · cgdiff';
+$('title').textContent = DATA.meta.title;
+$('stats').textContent =
+  `${s.added} added, ${s.removed} removed, ${s.modified} changed functions · ` +
+  `${s.added_edges} new and ${s.removed_edges} removed calls`;
+
+function showMessage(text) {
+  $('message').textContent = text;
+  $('message').hidden = false;
+}
+
+if (typeof cytoscape === 'undefined' || typeof ELK === 'undefined') {
+  showMessage('Could not load the graph libraries from cdn.jsdelivr.net. The viewer needs network access.');
+} else if (DATA.nodes.length === 0) {
+  showMessage('This change does not alter the call graph.');
+} else {
+  start();
+}
+
+function start() {
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = FONT;
+  // "Outer.Inner.method(…)" -> "Outer.Inner" over "method(…)", to keep nodes narrow.
+  const twoLines = s => {
+    const paren = s.indexOf('(');
+    const dot = (paren < 0 ? s : s.slice(0, paren)).lastIndexOf('.');
+    return dot < 0 ? s : s.slice(0, dot) + '\n' + s.slice(dot + 1);
+  };
+  const size = text => {
+    const lines = text.split('\n');
+    return {w: Math.ceil(Math.max(...lines.map(l => measure.measureText(l).width))) + 20,
+            h: lines.length * 15 + 12};
+  };
+
+  // Packages become compound nodes that contain their functions.
+  const groupId = n => (n.in_repo ? 'pkg:' : 'ext:') + n.grp;
+  const groups = new Map();
+  const elements = [];
+  for (const n of DATA.nodes) {
+    const parent = groupId(n);
+    if (!groups.has(parent)) {
+      groups.set(parent, {data: {id: parent, group: true, label: n.in_repo ? n.grp : n.grp + ' (external)'}});
+    }
+    const text = twoLines(n.short);
+    elements.push({data: {...n, parent, text, ...size(text)}});
+  }
+  DATA.edges.forEach((e, i) => elements.push({data: {...e, id: 'e' + i}}));
+
+  const style = [
+    {selector: 'node[!group]', style: {
+      'shape': 'round-rectangle', 'width': 'data(w)', 'height': 'data(h)',
+      'label': 'data(text)', 'text-wrap': 'wrap', 'line-height': 1.25,
+      'font-family': FONT.replace(/^12px /, ''), 'font-size': 12,
+      'text-valign': 'center', 'text-halign': 'center', 'color': '#1f2328',
+      'border-width': 1.5}},
+    ...Object.entries(STATUS).map(([k, v]) => ({selector: `node[status="${k}"]`, style: {
+      'background-color': v.fill, 'border-color': v.border}})),
+    {selector: 'node[status="removed"]', style: {'border-style': 'dashed'}},
+    {selector: 'node[status="context"]', style: {'color': '#495057'}},
+    {selector: 'node[?group]', style: {
+      'shape': 'round-rectangle', 'background-color': css('--group'), 'border-width': 1,
+      'border-color': css('--rule'), 'padding': 10, 'label': 'data(label)', 'font-size': 11,
+      'color': css('--mute'), 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -2}},
+    {selector: 'edge', style: {
+      'curve-style': 'bezier', 'width': 1.5, 'line-color': css('--edge'),
+      'target-arrow-shape': 'triangle', 'target-arrow-color': css('--edge'), 'arrow-scale': 0.9}},
+    {selector: 'edge[kind="added"]', style: {
+      'width': 3, 'line-color': '#2b8a3e', 'target-arrow-color': '#2b8a3e'}},
+    {selector: 'edge[kind="removed"]', style: {
+      'width': 2.5, 'line-style': 'dashed', 'line-color': '#c92a2a', 'target-arrow-color': '#c92a2a'}},
+    {selector: '.hit', style: {'border-width': 3, 'border-color': css('--hit')}},
+    {selector: '.faded', style: {'opacity': 0.15}},
+    {selector: '.hidden', style: {'display': 'none'}},
+  ];
+
+  const layout = {
+    name: 'elk', fit: true, padding: 30, animate: false,
+    // Extra top padding leaves room for the package label above each box.
+    nodeLayoutOptions: n => n.isParent() ? {'elk.padding': '[top=34,left=16,bottom=16,right=16]'} : {},
+    elk: {
+      'algorithm': 'layered', 'elk.direction': 'RIGHT',
+      'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+      'elk.layered.spacing.nodeNodeBetweenLayers': 50, 'elk.spacing.nodeNode': 14,
+      'elk.spacing.componentComponent': 40,
+    },
+  };
+
+  const cy = cytoscape({
+    container: $('cy'), elements: [...groups.values(), ...elements], style,
+    layout, minZoom: 0.05, maxZoom: 4, boxSelectionEnabled: false,
+  });
+  window.cy = cy; // for poking at the graph from devtools
+
+  const visible = () => cy.elements().not('.hidden');
+
+  // Filters hide nodes, their edges, and packages left empty, then lay out
+  // what remains. ELK needs every edge endpoint and parent in the collection.
+  const shown = {external: true};
+  document.querySelectorAll('[data-status]').forEach(box => shown[box.dataset.status] = box.checked);
+  function applyFilters() {
+    cy.batch(() => {
+      cy.elements().removeClass('hidden');
+      const off = cy.nodes('[!group]').filter(n => !shown[n.data('status')] || (!shown.external && !n.data('in_repo')));
+      off.addClass('hidden');
+      off.connectedEdges().addClass('hidden');
+      cy.nodes('[?group]').filter(g => g.children().not('.hidden').empty()).addClass('hidden');
+    });
+    if (visible().nodes().nonempty()) visible().layout(layout).run();
+  }
+  document.querySelectorAll('[data-status]').forEach(box => box.addEventListener('change', () => {
+    shown[box.dataset.status] = box.checked;
+    applyFilters();
+  }));
+  $('external').addEventListener('change', e => { shown.external = e.target.checked; applyFilters(); });
+
+  $('fit').addEventListener('click', () => cy.fit(visible(), 30));
+
+  // Search highlights matching functions and fades the rest; Enter zooms to them.
+  $('search').addEventListener('input', () => {
+    const q = $('search').value.trim().toLowerCase();
+    cy.batch(() => {
+      cy.elements().removeClass('hit faded');
+      if (!q) return;
+      const hits = cy.nodes('[!group]').filter(n =>
+        n.data('label').toLowerCase().includes(q) || n.id().toLowerCase().includes(q));
+      hits.addClass('hit');
+      cy.nodes('[!group]').not(hits).addClass('faded');
+      cy.edges().not(hits.connectedEdges()).addClass('faded');
+    });
+  });
+  $('search').addEventListener('keydown', e => {
+    const hits = cy.nodes('.hit').not('.hidden');
+    if (e.key === 'Enter' && hits.nonempty()) cy.animate({fit: {eles: hits, padding: 80}, duration: 250});
+  });
+
+  // Hover (or tap) shows details.
+  const tip = $('tip');
+  const line = (text, cls) => {
+    const div = document.createElement('div');
+    div.textContent = text;
+    if (cls) div.className = cls;
+    return div;
+  };
+  const label = id => { const n = cy.getElementById(id); return n.nonempty() ? n.data('label') : id; };
+
+  function nodeTip(n) {
+    const d = n.data();
+    const parts = [line(d.label, 'name'), line(d.in_repo ? d.grp : d.grp + ' (external)', 'dim')];
+    parts.push(line(STATUS[d.status].text + (d.previous_id ? ', signature changed' : '')));
+    if (d.previous_id) parts.push(line('was ' + d.previous_id, 'dim'));
+    if (d.file) parts.push(line(`${d.file}:${d.start}`, 'dim'));
+    const callers = n.incomers('edge').not('.hidden').length;
+    const callees = n.outgoers('edge').not('.hidden').length;
+    parts.push(line(`${callers} caller${callers === 1 ? '' : 's'} and ${callees} callee${callees === 1 ? '' : 's'} shown`, 'dim'));
+    return parts;
+  }
+
+  function edgeTip(e) {
+    const d = e.data();
+    const parts = [line(`${label(d.source)} → ${label(d.target)}`, 'name'), line(EDGE_TEXT[d.kind])];
+    if (d.sites.length) {
+      const list = document.createElement('ul');
+      for (const site of d.sites.slice(0, MAX_SITES)) {
+        const li = document.createElement('li');
+        const code = document.createElement('code');
+        code.textContent = site;
+        li.append(code);
+        list.append(li);
+      }
+      parts.push(line(`${d.sites.length} call site${d.sites.length === 1 ? '' : 's'}` +
+        (d.kind === 'removed' ? ' in base' : ''), 'dim'), list);
+      if (d.sites.length > MAX_SITES) parts.push(line(`and ${d.sites.length - MAX_SITES} more`, 'dim'));
+    }
+    return parts;
+  }
+
+  function place(x, y) {
+    const pad = 14;
+    const {width, height} = tip.getBoundingClientRect();
+    tip.style.left = Math.max(4, Math.min(x + pad, innerWidth - width - 4)) + 'px';
+    tip.style.top = Math.max(4, (y + pad + height > innerHeight) ? y - height - pad : y + pad) + 'px';
+  }
+
+  function show(evt) {
+    const t = evt.target;
+    tip.replaceChildren(...(t.isNode() ? nodeTip(t) : edgeTip(t)));
+    tip.hidden = false;
+    if (evt.originalEvent && 'clientX' in evt.originalEvent) {
+      place(evt.originalEvent.clientX, evt.originalEvent.clientY);
+    } else {
+      // Touch taps report no client position; anchor to the element instead.
+      const box = $('cy').getBoundingClientRect();
+      const at = evt.renderedPosition || (t.isNode() ? t.renderedPosition() : t.renderedMidpoint());
+      place(box.left + at.x, box.top + at.y);
+    }
+  }
+
+  const targets = 'node[!group], edge';
+  cy.on('mouseover tap', targets, show);
+  cy.on('mousemove', targets, evt => place(evt.originalEvent.clientX, evt.originalEvent.clientY));
+  cy.on('mouseout', targets, () => { tip.hidden = true; });
+  cy.on('tap', evt => { if (evt.target === cy) tip.hidden = true; });
+}
+}
+</script>
+</body>
+</html>
