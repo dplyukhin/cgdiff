@@ -6,6 +6,8 @@
 <title>cgdiff</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#22272e);--ink:light-dark(#1f2328,#adbac7);--mute:light-dark(#59636e,#768390);--rule:light-dark(#d1d9e0,#444c56);--panel:light-dark(#f6f8fa,#2d333b);--bar:light-dark(#eef1f4,#1c2128);--group:light-dark(#f6f8fa,#1c2128);--edge:light-dark(#8c959f,#636e7b);--hover:light-dark(#eaeef2,#373e47);--hit:light-dark(#0969da,#4184e4);--line:light-dark(rgb(9 105 218 / .10),rgb(65 132 228 / .16));--cur:light-dark(rgb(9 105 218 / .20),rgb(65 132 228 / .30));--del:light-dark(#ffebe9,rgb(229 83 75 / .15));--add:light-dark(#dafbe1,rgb(70 149 74 / .15));--delw:light-dark(#ffcecb,rgb(229 83 75 / .36));--addw:light-dark(#aceebb,rgb(70 149 74 / .36));--none:light-dark(#eef1f4,#282d34);
+  /* Lines a walkthrough link points at, as with a highlighter. */
+  --ref:light-dark(rgb(212 167 44 / .24),rgb(198 144 38 / .22));--ref-bar:light-dark(#bf8700,#c69026);
   /* Functions by status: fill, border, text and the public API's ring; and
      calls by kind. Dark mode is dimmed, after GitHub's Dark Dimmed, with
      tinted fills. Its added leans teal and its removed is darker, so the two
@@ -61,6 +63,10 @@ main{flex:1;min-height:0;display:flex}
 #walk-body p,#walk-body ul,#walk-body ol,#walk-body pre,#walk-body blockquote,#walk-body table{margin:6px 0}
 #walk-body ul,#walk-body ol{padding-left:20px}
 #walk-body a{color:var(--hit)}
+/* Links to lines of code, which open them in the graph, and those that
+   point at nothing drawn. */
+#walk-body a.ref{text-decoration-style:dotted;text-underline-offset:2px}
+#walk-body a.broken{color:var(--mute);cursor:help}
 #walk-body code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--hover);border-radius:4px;padding:1px 4px}
 #walk-body pre{padding:8px 10px;overflow:auto;background:var(--bg);border:1px solid var(--rule);border-radius:6px}
 #walk-body pre code{padding:0;background:none}
@@ -164,6 +170,11 @@ kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-botto
 .src td.cur{background-image:linear-gradient(var(--cur),var(--cur))}
 .src td.no.cur{color:var(--hit);font-weight:600;box-shadow:inset 2px 0 var(--hit)}
 .src td.no.hl{color:var(--hit)}
+/* Lines a walkthrough link points at; under the hover and the cursor. */
+.src tr.ref td{background-image:linear-gradient(var(--ref),var(--ref))}
+.src tr.ref td.hl{background-image:linear-gradient(var(--line),var(--line)),linear-gradient(var(--ref),var(--ref))}
+.src tr.ref td.cur{background-image:linear-gradient(var(--cur),var(--cur)),linear-gradient(var(--ref),var(--ref))}
+.src tr.ref td.no{box-shadow:inset 3px 0 var(--ref-bar)}
 .hljs-keyword,.hljs-meta .hljs-keyword,.hljs-doctag{color:var(--tk-keyword)}
 .hljs-string,.hljs-regexp,.hljs-char.escape_{color:var(--tk-string)}
 .hljs-comment,.hljs-quote{color:var(--tk-comment);font-style:italic}
@@ -1088,10 +1099,12 @@ function start() {
   // defined elsewhere; its box checks off all of its functions in the working set.
   const collapsed = new Set();
   const rowNodes = new Map(); // row key -> its functions, to restore the hover fade after a redraw
-  let hoveredRow = null, rowTimer = 0;
+  // A walkthrough link to lines of code fades the graph the same way.
+  let hoveredRow = null, hoveredRef = null, rowTimer = 0;
+  const focusTarget = () => hoveredRow ? rowNodes.get(hoveredRow) : hoveredRef;
   const focusSoon = () => {
     clearTimeout(rowTimer);
-    rowTimer = setTimeout(() => focusOn(hoveredRow ? rowNodes.get(hoveredRow) : null), FADE_DELAY);
+    rowTimer = setTimeout(() => focusOn(focusTarget()), FADE_DELAY);
   };
 
   function focusOn(nodes) {
@@ -1184,7 +1197,7 @@ function start() {
     $('progress').textContent = `${work.filter('[?done]').length} of ${work.length} checked off`;
     // The row under the pointer may have just been replaced; keep its fade.
     if (!rowNodes.has(hoveredRow)) hoveredRow = null;
-    focusOn(hoveredRow ? rowNodes.get(hoveredRow) : null);
+    focusOn(focusTarget());
   }
 
   // Syntax highlighting. Each side of a function is highlighted whole, so
@@ -2395,7 +2408,7 @@ function start() {
       ['Wheel', 'Zoom; <kbd>Ctrl</kbd>+wheel pans. In trackpad mode (under View), scrolling pans and pinching zooms.'],
       ['Drag', "Move a function or package, or pan the graph. Dragging a selected function moves the whole selection. Drag a source card's sides or its far edge to resize it; double-click the edge to reset."],
     ].map(([dt, dd]) => [html('dt', dt), html('dd', dd)])));
-    parts.push(el('h3', 'Walkthrough'), html('p', 'An agent can write a tour of this change to <code>walkthrough.js</code>, next to this page; <code>AGENTS.md</code> there says how. Reload the page, and the map icon in the activity bar opens it.'));
+    parts.push(el('h3', 'Walkthrough'), html('p', 'An agent can write a tour of this change to <code>walkthrough.js</code>, next to this page; <code>AGENTS.md</code> there says how. Reload the page, and the map icon in the activity bar opens it. A page\'s links to lines of code open those lines in the graph, highlighted.'));
     $('usage-body').replaceChildren(...parts);
   }
 
@@ -2484,6 +2497,115 @@ function start() {
     walkNote.hidden = !lines.length;
     return all.not('.hidden');
   }
+  // Links to lines of code: `#<file>:<line>` or `#<file>:<first>-<last>` for
+  // the head's lines, with `base:` before the file for the base's. GitHub's
+  // `<file>#L<line>-L<last>` works too, for the head.
+  const REF = /^#(?:(base|head):)?(.+):(\d+)(?:-(\d+))?$/, GITHUB_REF = /^([^#:?]+)#L(\d+)(?:-L(\d+))?$/;
+  function parseRef(href) {
+    try { href = decodeURI(href); } catch {}
+    let m = REF.exec(href);
+    const ref = m ? {side: m[1] === 'base' ? 'old' : 'new', file: m[2], from: +m[3], to: +(m[4] || m[3])}
+      : (m = GITHUB_REF.exec(href)) ? {side: 'new', file: m[1], from: +m[2], to: +(m[3] || m[2])} : null;
+    if (ref && ref.to < ref.from) [ref.from, ref.to] = [ref.to, ref.from];
+    return ref;
+  }
+  // The innermost function whose source on the link's side holds its first line.
+  function findRef(ref) {
+    let best = null, span = Infinity;
+    cy.nodes(functions).forEach(n => {
+      const code = n.data('code'), at = code && code[ref.side];
+      if (!at || at.file !== ref.file) return;
+      const last = at.start + at.lines.length - 1;
+      if (ref.from >= at.start && ref.from <= last && last - at.start < span) [best, span] = [n, last - at.start];
+    });
+    return best;
+  }
+  const refName = ref => `${ref.side === 'old' ? 'base ' : ''}${ref.file}:${ref.from}${ref.to > ref.from ? '-' + ref.to : ''}`;
+  // Puts the cursor on the link's function, adding it to the selection if
+  // there is one, and opens its card with the lines marked. A function that
+  // a view setting hides is shown first.
+  function showRef(ref) {
+    const n = findRef(ref);
+    if (!n) return;
+    if (n.hasClass('hidden')) {
+      const by = hiddenBy(n);
+      if (!by) return say(`${n.data('short')} is not connected to a change with these view settings`);
+      act(() => {
+        by[1].checked = true;
+        readBox(by[1]);
+      });
+      afterLayout = () => showRef(ref);
+      return;
+    }
+    act(() => {
+      if (picked().nonempty() && !n.hasClass('picked')) pick(n, true);
+      setCursor(n);
+    });
+    if (tip.hidden || shownId !== n.id()) openCard(n);
+    markLines(ref);
+  }
+  // Marks the link's rows in the open card, with the line cursor on its first
+  // line, and scrolls them into view. Changed rows beside them with nothing
+  // on the link's side join them, as a hunk's removed lines join its added
+  // ones.
+  function markLines(ref) {
+    const table = tip.hidden ? null : tip.querySelector('table.src');
+    if (!table) return;
+    const rows = [...table.tBodies[0].rows];
+    const lineAt = r => { const td = r.querySelector(`td[data-side="${ref.side}"]`); return td ? Number(td.dataset.line) : null; };
+    const hit = r => { const l = lineAt(r); return l != null && l >= ref.from && l <= ref.to; };
+    let i = rows.findIndex(hit), j = rows.findLastIndex(hit);
+    if (i < 0) return;
+    const bare = r => !!r && r.classList.contains('chg') && lineAt(r) == null;
+    while (bare(rows[i - 1])) i--;
+    while (bare(rows[j + 1])) j++;
+    table.querySelectorAll('tr.ref').forEach(r => r.classList.remove('ref'));
+    rows.slice(i, j + 1).forEach(r => r.classList.add('ref'));
+    setLine(rows.find(hit), ref.side);
+    // With two lines above them; the card may still be growing to its height.
+    const scroller = table.closest('.body');
+    const above = rows.slice(Math.max(0, i - 2), i).reduce((h, r) => h + r.offsetHeight, 0);
+    scroller.scrollTop = rows[i].offsetTop - table.tHead.offsetHeight - above;
+  }
+  // Links to lines of code show them in the graph, and fade the rest of it
+  // while the pointer is on them. Links to lines in no function drawn go to
+  // GitHub when they can. Other links open in a new tab.
+  function wireLinks() {
+    walkBody.querySelectorAll('a[href]').forEach(a => {
+      const ref = parseRef(a.getAttribute('href'));
+      const n = ref && findRef(ref);
+      if (n) {
+        a.classList.add('ref');
+        a.title = `Show ${refName(ref)} in the graph`;
+        a.addEventListener('click', e => {
+          e.preventDefault();
+          showRef(ref);
+        });
+        a.addEventListener('mouseenter', () => {
+          hoveredRef = n.hasClass('hidden') ? null : n;
+          focusSoon();
+        });
+        a.addEventListener('mouseleave', () => {
+          hoveredRef = null;
+          focusSoon();
+        });
+        return;
+      }
+      if (ref) {
+        const gh = lineLinks(ref.side, ref.file, ref.from).find(l => l.name === 'GitHub');
+        if (!gh) {
+          a.removeAttribute('href');
+          a.classList.add('broken');
+          a.title = `${refName(ref)} is in no function in this graph`;
+          return;
+        }
+        a.href = gh.href;
+        a.title = `${refName(ref)} is in no function in this graph; open it on GitHub`;
+      }
+      a.target = '_blank';
+      a.rel = 'noopener';
+    });
+  }
   // Selects the page's functions, clears the cursor and centers them.
   function showPage() {
     const v = pageNote();
@@ -2504,7 +2626,16 @@ function start() {
     if (markdown) walkBody.innerHTML = DOMPurify.sanitize(marked.parse(text));
     else walkBody.textContent = text;
     walkBody.classList.toggle('plain', !markdown);
-    walkBody.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+    if (hoveredRef) {
+      hoveredRef = null;
+      focusSoon();
+    }
+    wireLinks();
+    // A long qualified name wraps after a dot rather than mid-word.
+    walkBody.querySelectorAll(':not(pre) > code').forEach(code => {
+      const parts = code.childElementCount ? [] : code.textContent.split(/(?<=\.)(?=\w)/);
+      if (parts.length > 1) code.replaceChildren(...parts.flatMap((p, i) => i ? [document.createElement('wbr'), p] : [p]));
+    });
     if (typeof hljs !== 'undefined') {
       walkBody.querySelectorAll('pre code[class*="language-"]').forEach(code => {
         const lang = code.className.match(/language-([\w+#-]+)/)[1];

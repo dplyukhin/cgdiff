@@ -5,7 +5,7 @@ beside its call graph. It uses CodeQL to draw the functions and calls the
 change adds, removes or modifies, their callers, and the public API that
 reaches them, as an interactive page. Then the agent writes a walkthrough,
 which the page shows a step at a time, centering the graph on what each step
-is about.
+is about and opening the lines of code it links to.
 
 ![cgdiff's viewer: a pull request's call graph, with one function's diff open](docs/screenshot.png)
 

@@ -10,8 +10,10 @@ allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/cgdiff *)
 cgdiff builds CodeQL databases of a pull request's base and head, and draws
 the functions and calls the change adds, removes or modifies, their callers,
 and the public API that reaches them, in `viewer.html`. You then write a
-walkthrough: pages of Markdown that the viewer shows in its side bar, each
-centering the graph on the functions it discusses.
+walkthrough: pages of Markdown that the viewer shows in its side bar, which
+teach the reader the change, from the API it affects down to its
+implementation. Each page centers the graph on the functions it discusses,
+and its links to lines of code open those lines in the graph.
 
 `scripts/cgdiff`, in the directory that holds this file, runs cgdiff. Call it
 by its absolute path and on its own, with no `cd` before it, no environment
@@ -50,8 +52,9 @@ If the user asked only for the graph, skip to step 3.
 
 ## 2. Write the walkthrough
 
-Read `AGENTS.md` in the output directory and follow it. It says how to write
-`walkthrough.js`, what makes a useful walkthrough, and what `diff.json` holds.
+Read `AGENTS.md` in the output directory and follow it. It says what the
+walkthrough should teach and how, how to write `walkthrough.js` and link
+lines of code, and what `diff.json` holds.
 Read the pull request's title and description as well, with `gh pr view
 <URL>` or GitHub's API: they often say why the change was made.
 
@@ -60,5 +63,7 @@ Read the pull request's title and description as well, with `gh pr view
 Open `viewer.html` from the output directory in the browser (`open` on macOS,
 `xdg-open` on Linux) and give the user its path, with a summary of the change
 in two or three sentences. If the page was already open, they need to reload
-it, which the `r` key does. Tell them that clicking a function shows its diff, that the map icon in
-the bar on the left opens the walkthrough, and that `?` lists the shortcuts.
+it, which the `r` key does. Tell them that clicking a function shows its
+diff, that the map icon in the bar on the left opens the walkthrough, whose
+links to code open those lines in the graph, and that `?` lists the
+shortcuts.
