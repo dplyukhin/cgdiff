@@ -492,6 +492,16 @@ function start() {
   // Built again when the theme changes, since Cytoscape takes resolved colours.
   const buildStyle = () => {
     const groupBox = css('--mute'), groupFill = css('--group');
+    // Each call's colour, 15% of the way from the background.
+    const channels = c => {
+      if (c.startsWith('--')) return channels(css(c));
+      probe.style.color = c;
+      return getComputedStyle(probe).color.match(/[\d.]+/g).slice(0, 3).map(Number);
+    };
+    const bg = channels('--bg');
+    const pale = c => `rgb(${channels(c).map((v, i) => Math.round(bg[i] + (v - bg[i]) * 0.15)).join(',')})`;
+    const PALE = {added: pale(EDGE_COLOR.added), removed: pale(EDGE_COLOR.removed), other: pale('--edge')};
+    const paleEdge = e => PALE[e.data('kind')] || PALE.other;
     return [
       {selector: 'node[!group]', style: {
         'shape': 'round-rectangle', 'width': 'data(w)', 'height': 'data(h)',
@@ -537,13 +547,20 @@ function start() {
         'width': 2.5, 'line-style': 'dashed', 'line-color': EDGE_COLOR.removed,
         'target-arrow-color': EDGE_COLOR.removed}},
       {selector: 'edge[kind="dispatch"]', style: {'line-style': 'dotted', 'target-arrow-fill': 'hollow'}},
-      {selector: '.hit', style: {'border-width': 3, 'border-color': css('--hit')}},
-      // A halo behind each selected function.
-      {selector: '.picked', style: {
-        'underlay-color': css('--hit'), 'underlay-opacity': 0.35, 'underlay-padding': 6,
+      // A blue halo marks the cursor, and only the cursor.
+      {selector: 'node.cursor', style: {
+        'underlay-color': css('--hit'), 'underlay-opacity': 0.55, 'underlay-padding': 6,
         'underlay-shape': 'round-rectangle'}},
-      {selector: 'node.cursor', style: {'border-width': 3.5, 'border-color': css('--ink'), 'border-style': 'solid'}},
-      {selector: '.faded, .unreached, .offfile', style: {'opacity': 0.15}},
+      // Each kind of fade adds to the others: what is left is what every one
+      // of them keeps, such as the functions in the selection that the one
+      // under the pointer reaches.
+      {selector: '.faded, .unreached, .offfile, .outside', style: {'opacity': 0.15}},
+      // Calls that leave or reach a function share a line, and translucent
+      // copies of it would add up to a bold one, so faded calls are drawn
+      // solid in a pale colour instead.
+      {selector: 'edge.faded, edge.unreached, edge.offfile, edge.outside', style: {
+        'opacity': 1, 'line-color': paleEdge, 'target-arrow-color': paleEdge}},
+      {selector: 'node.cursor.faded, node.cursor.unreached, node.cursor.offfile', style: {'underlay-opacity': 0.15}},
       // Calls of the kind hidden while Shift, or Cmd/Ctrl+Shift, is held.
       {selector: '.held', style: {'display': 'none'}},
       {selector: '.hidden', style: {'display': 'none'}},
@@ -1002,6 +1019,7 @@ function start() {
       cy.nodes(functions).not(hits).addClass('faded');
       cy.edges().not(hits.connectedEdges()).addClass('faded');
     });
+    fadeOutside();
     const hidden = hits.filter('.hidden').length;
     searchCount.hidden = !q;
     searchCount.textContent = !q ? '' : hits.empty() ? 'No matches'
@@ -1697,6 +1715,18 @@ function start() {
     const c = cursorNode();
     if (c && !c.hasClass('picked') && picked().nonempty()) setCursor(null);
     updatePicked();
+    fadeOutside();
+  }
+  // Everything outside the selection fades, calls included, unless a search
+  // is showing its matches, which may lie outside.
+  function fadeOutside() {
+    const p = picked();
+    cy.batch(() => {
+      cy.elements('.outside').removeClass('outside');
+      if (p.empty() || searchBox.value.trim()) return;
+      cy.nodes(functions).not(p).addClass('outside');
+      cy.edges().filter(e => !(e.source().hasClass('picked') && e.target().hasClass('picked'))).addClass('outside');
+    });
   }
   function pick(nodes, on) {
     nodes.toggleClass('picked', on);
@@ -1811,39 +1841,23 @@ function start() {
     const p = picked();
     return (p.nonempty() ? p : visible().nodes(functions)).toArray().sort(compare);
   }
-  // With no cursor, j and k start at either end. Past either end they let go
-  // of the cursor and the selection, and show the whole graph.
+  // With no cursor, j and k start at either end; past either end they go
+  // round to the other.
   function step(by) {
     const r = range();
     if (!r.length) return;
     const c = cursorNode();
-    const i = c ? r.findIndex(n => n.same(c)) + by : by > 0 ? 0 : r.length - 1;
-    if (i >= 0 && i < r.length) setCursor(r[i], true); else runOff();
-  }
-  function runOff() {
-    setCursor(null);
-    select(cy.collection());
-    zoomTo(visible(), 30);
+    const at = c ? r.findIndex(n => n.same(c)) : -1;
+    setCursor(r[at < 0 ? (by > 0 ? 0 : r.length - 1) : (at + by + r.length) % r.length], true);
   }
   // When the cursor's function is hidden, the cursor moves on as j would.
-  // Past the end, checking it off with x runs off as j does; anything else
-  // only lets go of the cursor.
-  let checkingOff = false;
   function moveOn(gone) {
-    const next = range().find(n => compare(n, gone) > 0);
-    if (next) setCursor(next, true);
-    else if (checkingOff) runOff();
-    else setCursor(null);
+    const r = range();
+    setCursor(r.find(n => compare(n, gone) > 0) || r[0] || null, true);
   }
   function checkOff() {
     const these = cursorNode() || picked();
-    if (these.empty()) return;
-    checkingOff = true;
-    try {
-      setDone(these, !these.every(n => n.data('done')));
-    } finally {
-      checkingOff = false;
-    }
+    if (these.nonempty()) setDone(these, !these.every(n => n.data('done')));
   }
   // Selects the cursor and its callers, or its callees, along the calls shown.
   function neighbours(callers) {
@@ -2122,7 +2136,8 @@ function start() {
     {mode: 'any', show: MAC ? [['⌘Z'], ['⇧⌘Z']] : [['Ctrl+Z'], ['Ctrl+Shift+Z']],
      help: 'Undo or redo a change to check marks, view settings, the selection or the layout'},
     {mode: 'map', keys: ['j'], show: [['j'], ['k']], repeat: true,
-     help: 'Cursor to the next or previous function, in the selection if there is one', run: () => step(1)},
+     help: 'Cursor to the next or previous function, in the selection if there is one, wrapping around at the ends',
+     run: () => step(1)},
     {mode: 'map', keys: ['k'], repeat: true, run: () => step(-1)},
     {mode: 'map', keys: ['h'], show: [['h'], ['l']], help: 'Select the cursor and its callers, or its callees',
      run: () => neighbours(true)},
@@ -2218,7 +2233,7 @@ function start() {
     parts.push(el('h3', 'Mouse'), list([
       ['Click a function', 'Put the cursor on it and open its source card. Click it again to close the card.'],
       ["Click a function's box", "Check it off, or the whole selection if it is selected. A package's box checks off its functions."],
-      ['<kbd>Shift</kbd>-click, <kbd>Shift</kbd>-drag', 'Add functions to the selection, or take them out. Shift-click a package for all of its functions.'],
+      ['<kbd>Shift</kbd>-click, <kbd>Shift</kbd>-drag', 'Add functions to the selection, or take them out. Shift-click a package for all of its functions. Everything outside the selection fades.'],
       ['Click the background', 'Close the card, else clear the cursor, else the selection.'],
       ['Hold <kbd>Shift</kbd>', `Hide new calls (green), or hold <kbd>${MOD}</kbd>&thinsp;<kbd>Shift</kbd> to hide removed calls (red). While you point at a function or package, the fading follows only the calls still shown.`],
       ['Wheel', 'Zoom; <kbd>Ctrl</kbd>+wheel pans. In trackpad mode (under View), scrolling pans and pinching zooms.'],
