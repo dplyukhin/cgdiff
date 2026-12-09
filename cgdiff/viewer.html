@@ -282,6 +282,7 @@ const BOX = 12, BOX_INSET = 5, BOX_ROOM = 16, GROUP_BOX_INSET = 2;
 const GROUP_FONT = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
 // A short wait before hovering fades the graph, so sweeping the pointer
 // across it does not flash.
+const FADE_DELAY = 20;
 // Wheel zoom per pixel of travel. Pinches arrive in much smaller steps than
 // wheel notches; the cap keeps Ctrl plus a mouse wheel from leaping.
 const ZOOM_PER_PX = 0.002, PINCH_PER_PX = 0.01, MAX_ZOOM_STEP = 0.3;
@@ -1061,7 +1062,11 @@ function start() {
   // defined elsewhere; its box checks off all of its functions in the working set.
   const collapsed = new Set();
   const rowNodes = new Map(); // row key -> its functions, to restore the hover fade after a redraw
-  let hoveredRow = null;
+  let hoveredRow = null, rowTimer = 0;
+  const focusSoon = () => {
+    clearTimeout(rowTimer);
+    rowTimer = setTimeout(() => focusOn(hoveredRow ? rowNodes.get(hoveredRow) : null), FADE_DELAY);
+  };
 
   function focusOn(nodes) {
     cy.batch(() => {
@@ -1102,8 +1107,8 @@ function start() {
         if (v.nonempty()) cy.animate({fit: {eles: v, padding: 80}, duration: 250});
       }
     });
-    row.addEventListener('mouseenter', () => { hoveredRow = key; focusOn(nodes); });
-    row.addEventListener('mouseleave', () => { hoveredRow = null; focusOn(null); });
+    row.addEventListener('mouseenter', () => { hoveredRow = key; focusSoon(); });
+    row.addEventListener('mouseleave', () => { hoveredRow = null; focusSoon(); });
     return row;
   }
 
@@ -1611,7 +1616,7 @@ function start() {
     }
     return seen;
   }
-  let hoverId = null, fadeFrame = 0, dragging = false, fading = false;
+  let hoverId = null, fadeTimer = 0, dragging = false, fading = false;
   // The function or package under the pointer, while it is shown.
   function hovered() {
     const n = hoverId && cy.getElementById(hoverId);
@@ -1627,18 +1632,18 @@ function start() {
     });
   }
   function clearFade() {
-    cancelAnimationFrame(fadeFrame);
+    clearTimeout(fadeTimer);
     fading = false;
     cy.elements().removeClass('unreached');
   }
-  // Applied once per frame, so moving from a function onto its package, or
-  // to a neighbour, changes the fade without clearing it in between.
+  // Applied after FADE_DELAY, so moving from a function onto its package,
+  // or to a neighbour, changes the fade without clearing it in between.
   function fadeSoon() {
-    cancelAnimationFrame(fadeFrame);
-    fadeFrame = requestAnimationFrame(() => {
+    clearTimeout(fadeTimer);
+    fadeTimer = setTimeout(() => {
       const h = hovered();
       if (h) fadeFrom(h); else clearFade();
-    });
+    }, FADE_DELAY);
   }
   // After the visible set or the held calls change, fade again from what is
   // under the pointer, or stop if it was just hidden.
@@ -1675,7 +1680,7 @@ function start() {
   cy.on('drag', 'node', evt => {
     if (dragging) return;
     dragging = true;
-    cancelAnimationFrame(fadeFrame);
+    clearTimeout(fadeTimer);
     fadeFrom(hovered() || evt.target);
   });
   cy.on('free', 'node', () => {
@@ -1859,13 +1864,14 @@ function start() {
     const these = cursorNode() || picked();
     if (these.nonempty()) setDone(these, !these.every(n => n.data('done')));
   }
-  // Selects the cursor and its callers, or its callees, along the calls shown.
+  // Selects the cursor and its callers, or its callees, along the calls
+  // shown: the cursor alone when it has none.
   function neighbours(callers) {
     const c = cursorNode();
     if (!c) return say('No cursor: press j to put it on a function');
     const calls = (callers ? c.incomers('edge') : c.outgoers('edge')).not('.hidden');
     const ends = (callers ? calls.sources() : calls.targets()).not('.hidden').not(c);
-    if (ends.empty()) return say(`${c.data('short')} has no ${callers ? 'callers' : 'callees'} shown`);
+    if (ends.empty()) say(`${c.data('short')} has no ${callers ? 'callers' : 'callees'} shown`);
     select(ends.union(c));
   }
   function openCursorCard() {
