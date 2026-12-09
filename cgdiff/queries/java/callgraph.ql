@@ -78,3 +78,41 @@ query predicate edges(
 query predicate files(string path) {
   exists(CompilationUnit cu | cu.fromSource() and path = cu.getFile().getRelativePath())
 }
+
+/** Public, and nested only in public types. */
+predicate visible(RefType t) {
+  t.isPublic() and
+  (not t instanceof NestedType or visible(t.(NestedType).getEnclosingType()))
+}
+
+/**
+ * Callables other code can call: public members of visible types outside
+ * `internal` packages, which by convention are not API.
+ */
+query predicate public(string id) {
+  exists(Callable c, RefType t |
+    c.fromSource() and
+    c.isPublic() and
+    t = c.getDeclaringType() and
+    visible(t) and
+    not t.getPackage().getName().regexpMatch("(.*\\.)?internal(\\..*)?") and
+    id = fid(c)
+  )
+}
+
+/**
+ * `implId` overrides or implements `superId`, so a call to `superId` may run
+ * it. Anonymous classes and lambdas are left out: their code is attributed
+ * to the method that creates them, which does not override anything.
+ */
+query predicate overrides(string implId, string superId, string superGrp, string superLabel) {
+  exists(Method impl, Method sup |
+    impl.fromSource() and
+    impl = owner(impl) and
+    impl.overrides(sup) and
+    implId = fid(impl) and
+    superId = fid(sup) and
+    superGrp = grp(sup) and
+    superLabel = label(sup)
+  )
+}

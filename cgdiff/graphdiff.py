@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 import subprocess
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,11 +38,13 @@ def parse_hunks(diff_text: str) -> tuple[Lines, Lines]:
     return dict(old), dict(new)
 
 
-def changed_lines(repo: Path, base: str, head: str) -> tuple[Lines, Lines]:
+def changed_lines(repo: Path, base: str, head: str, context: int = 0) -> tuple[Lines, Lines]:
+    """Lines in the diff's hunks per side: the changed lines, plus `context`
+    unchanged lines around them."""
     # Pin the output format against user config (noprefix, color, difftools).
     out = subprocess.run(
-        ["git", "-C", str(repo), "diff", "-U0", "--no-color", "--no-ext-diff", "--find-renames",
-         "--src-prefix=a/", "--dst-prefix=b/", base, head],
+        ["git", "-C", str(repo), "diff", f"-U{context}", "--no-color", "--no-ext-diff",
+         "--find-renames", "--src-prefix=a/", "--dst-prefix=b/", base, head],
         check=True, text=True, capture_output=True).stdout
     return parse_hunks(out)
 
@@ -113,14 +115,18 @@ class ViewNode:
     file: str | None = None
     start: int = 0
     previous_id: str | None = None  # set when the signature changed
+    public: bool = False
+    chain: bool = False  # only on a caller chain up to the public API
+    test: bool = False
 
 
 @dataclass
 class ViewEdge:
     source: str
     target: str
-    kind: str  # added | removed | context
+    kind: str  # added | removed | context | dispatch (interface method to implementation)
     sites: list[str] = field(default_factory=list)
+    chain: bool = False
 
 
 @dataclass
@@ -131,7 +137,8 @@ class View:
 
 def slice_view(base: CallGraph, head: CallGraph, d: GraphDiff, context_callers: int = 3) -> View:
     """Changed functions and calls, plus a few unchanged callers of each added
-    or modified function so a reader can see where it sits."""
+    or modified function so a reader can see where it sits, and as many tests
+    that call it."""
     previous = {new: old for old, new in d.renamed.items()}
     nodes: dict[str, ViewNode] = {}
 
@@ -142,7 +149,7 @@ def slice_view(base: CallGraph, head: CallGraph, d: GraphDiff, context_callers: 
             return
         fn = head.get(fid) or base.get(fid) or Function(fid, "?", fid, in_repo=False)
         nodes[fid] = ViewNode(fid, fn.grp, fn.label, status, fn.in_repo, fn.file, fn.start,
-                              previous.get(fid))
+                              previous.get(fid), fn.public, test=fn.test)
 
     for fid in sorted(d.added):
         add(fid, "added")
@@ -169,14 +176,67 @@ def slice_view(base: CallGraph, head: CallGraph, d: GraphDiff, context_callers: 
     callers = defaultdict(list)
     for c, e in head.edges:
         callers[e].append(c)
+    is_test = lambda fid: (fn := head.get(fid)) is not None and fn.test
     focus = [fid for fid, n in nodes.items() if n.status in ("added", "modified")]
     for fid in focus:
-        for c in sorted(callers[fid])[:context_callers]:
-            if (c, fid) not in seen:
-                connect(c, fid, "context", head.edges[(c, fid)])
+        # Tests get their own share, so they do not crowd out real callers.
+        for want_tests in (False, True):
+            picked = [c for c in sorted(callers[fid]) if is_test(c) == want_tests]
+            for c in picked[:context_callers]:
+                if (c, fid) not in seen:
+                    connect(c, fid, "context", head.edges[(c, fid)])
 
     # Unchanged calls between nodes already drawn keep the picture connected.
     for (c, e), sites in sorted(head.edges.items()):
         if c in nodes and e in nodes and (c, e) not in seen and nodes[e].in_repo:
             connect(c, e, "context", sites)
     return View(nodes, edges)
+
+
+def add_public_chains(head: CallGraph, view: View) -> list[str]:
+    """Trace callers of every added or modified function up to the public API.
+
+    Walks callers breadth-first, from an interface method to its
+    implementations as well, and stops at public functions. Each public
+    function reached gets its shortest chain to a change, added to the view as
+    `chain` nodes and edges. Returns the public functions reached, nearest
+    first.
+    """
+    # Tests are not on the way to the public API.
+    is_test = lambda fid: (fn := head.get(fid)) is not None and fn.test
+    callers: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for c, e in head.edges:
+        if not is_test(c):
+            callers[e].append((c, "context"))
+    for sup, impl in head.overrides:
+        callers[impl].append((sup, "dispatch"))
+
+    seeds = sorted(fid for fid, n in view.nodes.items()
+                   if n.status in ("added", "modified") and not n.test)
+    toward: dict[str, tuple[str, str] | None] = dict.fromkeys(seeds)
+    queue, reached = deque(seeds), []
+    while queue:
+        fid = queue.popleft()
+        if (fn := head.get(fid)) and fn.public:
+            reached.append(fid)
+            continue
+        for c, kind in sorted(callers[fid]):
+            if c not in toward:
+                toward[c] = (fid, kind)
+                queue.append(c)
+
+    drawn = {(e.source, e.target) for e in view.edges}
+    for fid in reached:
+        while (step := toward[fid]) is not None:
+            callee, kind = step
+            for x in (fid, callee):
+                if x not in view.nodes:
+                    fn = head.get(x)
+                    view.nodes[x] = ViewNode(x, fn.grp, fn.label, "context", fn.in_repo, fn.file,
+                                             fn.start, public=fn.public, chain=True)
+            if (fid, callee) not in drawn:
+                drawn.add((fid, callee))
+                view.edges.append(ViewEdge(fid, callee, kind, head.edges.get((fid, callee), []),
+                                           chain=True))
+            fid = callee
+    return reached

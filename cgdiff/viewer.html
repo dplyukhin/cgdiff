@@ -5,72 +5,361 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cgdiff</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#9198a1);--rule:light-dark(#d1d9e0,#3d444d);--panel:light-dark(#f6f8fa,#151b23);--group:light-dark(#f6f8fa,#1b222c);--edge:light-dark(#8c959f,#6e7681);--hit:#0969da}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#9198a1);--rule:light-dark(#d1d9e0,#3d444d);--panel:light-dark(#f6f8fa,#151b23);--bar:light-dark(#eef1f4,#010409);--group:light-dark(#f6f8fa,#1b222c);--edge:light-dark(#8c959f,#6e7681);--hover:light-dark(#eaeef2,#262c36);--hit:#0969da;--line:light-dark(rgb(9 105 218 / .10),rgb(56 139 253 / .20));--del:light-dark(#ffebe9,rgb(248 81 73 / .18));--add:light-dark(#dafbe1,rgb(46 160 67 / .18));--delw:light-dark(#ffcecb,rgb(248 81 73 / .42));--addw:light-dark(#aceebb,rgb(46 160 67 / .42));--none:light-dark(#eef1f4,#1b2028);
+  /* Syntax colours, after GitHub's light and dark themes. */
+  --tk-keyword:light-dark(#cf222e,#ff7b72);--tk-string:light-dark(#0a3069,#a5d6ff);--tk-comment:light-dark(#59636e,#8b949e);--tk-number:light-dark(#0550ae,#79c0ff);--tk-func:light-dark(#8250df,#d2a8ff);--tk-type:light-dark(#953800,#ffa657)}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 16px;border-bottom:1px solid var(--rule);background:var(--panel)}
-h1{margin:0;font-size:15px;font-weight:600}
-#stats{color:var(--mute)}
-.controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-left:auto}
-.controls label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
-.sw{display:inline-block;width:12px;height:12px;border:1.5px solid;border-radius:3px}
-input[type=search],button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:4px 8px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:8px 16px;border-bottom:1px solid var(--rule);background:var(--panel)}
+h1{flex:1 1 auto;min-width:0;margin:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#repo{margin-right:10px;color:var(--mute);font-weight:400}
+#heading{color:inherit;text-decoration:none}
+#heading[href]:hover{text-decoration:underline}
+#heading .num{margin-right:6px;color:var(--mute);font-weight:400}
+.tools{display:flex;gap:8px;margin-left:auto}
+input[type=search],header button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:4px 8px}
 input[type=search]{width:15em}
 button{cursor:pointer}
-#cy{flex:1;min-height:0;position:relative}
+#help{width:28px;padding:4px 0;border-radius:50%;font-weight:600}
+select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:3px 6px}
+main{flex:1;min-height:0;display:flex}
+/* Activity bar: one icon per side panel, as in VS Code. */
+#activity{flex:none;width:44px;display:flex;flex-direction:column;border-right:1px solid var(--rule);background:var(--bar)}
+#activity button{position:relative;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--mute)}
+#activity button:hover,#activity button.on{color:var(--ink)}
+#activity button.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;background:var(--ink)}
+#activity svg{width:24px;height:24px}
+#side{width:min(280px,40vw);min-width:160px;max-width:70vw;flex:none;overflow:auto;border-right:1px solid var(--rule);background:var(--panel);font-size:13px;padding-bottom:16px}
+/* Straddles the side bar's border; the graph pane draws over it otherwise. */
+#side-grip{flex:none;width:7px;margin:0 -4px 0 -3px;position:relative;z-index:3;cursor:col-resize;touch-action:none}
+#side-grip:hover,#side-grip.active,#side-grip:focus-visible{background:var(--rule);outline:none}
+#side-grip[hidden]{display:none}
+#settings{margin-top:10px;border-top:1px solid var(--rule)}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 12px 6px}
+.gl{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+#progress{color:var(--mute);font-size:12px}
+.row{display:flex;align-items:center;gap:2px;min-height:22px;padding-right:10px;white-space:nowrap;cursor:pointer}
+.row:hover{background:var(--hover)}
+.row .twist{flex:none;width:16px;text-align:center;color:var(--mute);font-size:10px}
+.row .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.row .n{flex:none;min-width:1.6em;color:var(--mute);font-size:12px;text-align:right}
+.row input{flex:none;margin:0 0 0 6px}
+.empty{padding:4px 12px;color:var(--mute)}
+.section{padding:0 12px 8px}
+.section h3{margin:8px 0 4px;color:var(--mute);font:600 11px system-ui,-apple-system,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.opt{display:flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer}
+.opt.off{color:var(--mute);cursor:default}
+.key{display:flex;align-items:center;gap:6px;padding:3px 0}
+.hint{margin:2px 0 4px 21px;color:var(--mute);font-size:12px}
+.sw{display:inline-block;flex:none;width:12px;height:12px;border:1.5px solid;border-radius:3px}
+.sw.pub{width:14px;height:14px;border:3.5px double var(--ink);background:transparent}
+.ln{display:inline-block;flex:none;width:18px;border-top:3px solid}
+#stage{flex:1;min-width:0;position:relative;display:flex}
+#cy{flex:1;min-width:0;position:relative}
 #message{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);padding:16px;text-align:center}
-#tip{position:fixed;z-index:10;max-width:min(560px,92vw);padding:8px 10px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .18);font-size:13px;pointer-events:none}
+/* The rectangle drawn by Shift-dragging, and the bar for what it selected. */
+#band{position:absolute;z-index:2;pointer-events:none;border:1px solid var(--hit);background:rgb(9 105 218 / .08)}
+#picked{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 12px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .18);font-size:13px;white-space:nowrap}
+#picked button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:3px 10px}
+#picked button.x{border:0;background:none;color:var(--mute);font-size:17px;line-height:1;padding:3px 7px}
+#picked button:hover{background:var(--hover)}
+dialog{max-width:min(600px,92vw);padding:0;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);box-shadow:0 8px 32px rgb(0 0 0 / .3)}
+dialog::backdrop{background:rgb(0 0 0 / .35)}
+dialog .dhead{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 10px 18px;border-bottom:1px solid var(--rule)}
+dialog h2{margin:0;font-size:15px}
+dialog .close{width:28px;height:28px;padding:0;border:0;border-radius:4px;background:none;color:var(--mute);font-size:19px;line-height:1}
+dialog .close:hover{background:var(--hover);color:var(--ink)}
+dialog dl{display:grid;grid-template-columns:max-content 1fr;gap:12px 18px;margin:0;padding:14px 18px 18px;font-size:13px}
+dialog dt{font-weight:600}
+dialog dd{margin:0}
+kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;background:var(--panel);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+#tip{position:fixed;z-index:10;display:flex;flex-direction:column;max-width:min(560px,94vw);max-height:min(65vh,600px);background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .18);font-size:13px;overflow:hidden}
+#tip.wide{max-width:none}
+#tip .head{padding:8px 36px 8px 10px}
+#tip .body{min-height:0;overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--rule)}
+#tip.wide .head,#tip.wide .body{margin:0 6px}
 #tip .name{font-weight:600;overflow-wrap:anywhere}
 #tip .dim{color:var(--mute);overflow-wrap:anywhere}
-#tip code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
-#tip ul{margin:4px 0 0;padding-left:18px}
+#tip .close{position:absolute;top:6px;right:12px;width:24px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--mute);font-size:18px;line-height:1}
+#tip .close:hover{background:var(--hover);color:var(--ink)}
+/* Drag either side of a source card to resize it. */
+#tip .grip{position:absolute;top:0;bottom:0;width:6px;cursor:ew-resize;touch-action:none;z-index:2}
+#tip .grip:hover,#tip .grip.active{background:var(--rule)}
+#tip .grip.l{left:0}
+#tip .grip.r{right:0}
+/* Links for one line; fixed, so the card's overflow does not clip them. */
+#lnk{position:fixed;z-index:3;display:flex;gap:2px;padding:3px;background:var(--bg);border:1px solid var(--rule);border-radius:6px;box-shadow:0 2px 8px rgb(0 0 0 / .2)}
+#lnk a,#lnk button{display:grid;place-items:center;width:24px;height:22px;padding:0;border:0;border-radius:4px;background:none;color:var(--ink)}
+#lnk a:hover,#lnk button:hover{background:var(--hover)}
+#lnk svg{width:15px;height:15px}
+.src{width:100%;border-collapse:collapse;table-layout:fixed;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;tab-size:4}
+.src th{position:sticky;top:0;z-index:1;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--rule);text-align:left;font:600 12px system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+.src td{padding:0 6px;vertical-align:top}
+.src .no{color:var(--mute);text-align:right;user-select:none}
+.src .sg{padding:0;text-align:center;user-select:none}
+.src .tx{white-space:pre-wrap;overflow-wrap:anywhere}
+.src .mid{border-right:1px solid var(--rule)}
+.src .del{background-color:var(--del)}
+.src .add{background-color:var(--add)}
+.src .none{background-color:var(--none)}
+/* The words that changed within a changed line. */
+.src mark.wd{color:inherit;border-radius:2px}
+.src .del mark.wd{background:var(--delw)}
+.src .add mark.wd{background:var(--addw)}
+/* The line whose links are showing; layered over the diff colours. */
+.src td.hl{background-image:linear-gradient(var(--line),var(--line))}
+.src td.no.hl{color:var(--hit)}
+.hljs-keyword,.hljs-meta .hljs-keyword,.hljs-doctag{color:var(--tk-keyword)}
+.hljs-string,.hljs-regexp,.hljs-char.escape_{color:var(--tk-string)}
+.hljs-comment,.hljs-quote{color:var(--tk-comment);font-style:italic}
+.hljs-number,.hljs-literal,.hljs-meta,.hljs-symbol,.hljs-attr,.hljs-variable.constant_{color:var(--tk-number)}
+.hljs-title.function_,.hljs-title,.hljs-section{color:var(--tk-func)}
+.hljs-type,.hljs-built_in,.hljs-title.class_,.hljs-title.class_.inherited__,.hljs-params .hljs-type{color:var(--tk-type)}
 </style>
 </head>
 <body>
 <header>
-  <h1 id="title">cgdiff</h1>
-  <span id="stats"></span>
-  <div class="controls">
-    <label><input type="checkbox" data-status="added" checked><i class="sw" style="background:#d3f9d8;border-color:#2b8a3e"></i>added</label>
-    <label><input type="checkbox" data-status="removed" checked><i class="sw" style="background:#ffe3e3;border-color:#c92a2a;border-style:dashed"></i>removed</label>
-    <label><input type="checkbox" data-status="modified" checked><i class="sw" style="background:#fff3bf;border-color:#e67700"></i>body changed</label>
-    <label><input type="checkbox" data-status="context" checked><i class="sw" style="background:#f1f3f5;border-color:#adb5bd"></i>unchanged</label>
-    <label><input type="checkbox" id="external" checked>external calls</label>
-    <input type="search" id="search" placeholder="Search functions" aria-label="Search functions">
-    <button id="fit" type="button">Fit</button>
+  <h1 id="title"><span id="repo"></span><a id="heading">cgdiff</a></h1>
+  <div class="tools">
+    <input type="search" id="search" placeholder="Type to search functions" aria-label="Search functions">
+    <button id="center" type="button" title="Fit the visible graph in the window">Center</button>
+    <button id="organize" type="button" title="Lay out the visible graph again, undoing any dragging">Organize</button>
+    <button id="help" type="button" title="Usage" aria-label="Usage" aria-haspopup="dialog">?</button>
   </div>
 </header>
-<div id="cy"><div id="message" hidden></div></div>
+<main>
+  <nav id="activity" aria-label="Side bar">
+    <button type="button" id="toggle-side" title="Explorer and view settings" aria-label="Explorer and view settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2.75H9.25a1.5 1.5 0 0 0-1.5 1.5v12.5a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M14.5 2.75V8.5h5.75"/><path d="M4.75 6.75v13a1.5 1.5 0 0 0 1.5 1.5h9.5"/></svg>
+    </button>
+  </nav>
+  <aside id="side">
+    <section aria-label="Explorer">
+      <div class="panel-head"><span class="gl">Explorer</span><span id="progress"></span></div>
+      <div id="tree"></div>
+    </section>
+    <section id="settings" aria-label="View settings">
+      <div class="panel-head"><span class="gl">View</span></div>
+      <div class="section">
+        <h3>Functions</h3>
+        <label class="opt"><input type="checkbox" data-status="added" checked><i class="sw" style="background:#1a7f37;border-color:#116329"></i>added</label>
+        <label class="opt"><input type="checkbox" data-status="removed" checked><i class="sw" style="background:#c92a2a;border-color:#82071e;border-style:dashed"></i>removed</label>
+        <label class="opt"><input type="checkbox" data-status="modified" checked><i class="sw" style="background:#fff3bf;border-color:#e67700"></i>body changed</label>
+        <label class="opt"><input type="checkbox" data-status="context" checked><i class="sw" style="background:#f1f3f5;border-color:#adb5bd"></i>unchanged</label>
+        <label class="opt"><input type="checkbox" id="external" checked>external</label>
+        <label class="opt" id="tests-label"><input type="checkbox" id="tests">tests <span id="tests-count"></span></label>
+        <label class="opt"><input type="checkbox" id="show-done">checked off</label>
+      </div>
+      <div class="section">
+        <h3>Calls</h3>
+        <label class="opt"><input type="checkbox" data-kind="added" checked><i class="ln" style="border-color:#1a7f37"></i>new</label>
+        <label class="opt"><input type="checkbox" data-kind="removed" checked><i class="ln" style="border-top-style:dashed;border-color:#c92a2a"></i>removed</label>
+        <label class="opt"><input type="checkbox" id="straight">straight lines</label>
+        <p class="hint">Off: calls are routed around functions, and calls that leave or reach a function share one line there.</p>
+      </div>
+      <div class="section">
+        <h3>Callers</h3>
+        <label class="opt" id="chain-label"><input type="checkbox" id="chain">up to public API <span id="chain-count"></span></label>
+        <p class="hint">Trace callers of each changed function up to the nearest public functions. Dotted arrows go from an interface method to an implementation it may run.</p>
+      </div>
+      <div class="section">
+        <h3>Navigation</h3>
+        <label class="opt"><input type="checkbox" id="trackpad">trackpad mode</label>
+        <p class="hint">Off: the wheel zooms and Ctrl+wheel pans. On: scrolling pans, and pinching or Ctrl+scrolling zooms.</p>
+      </div>
+      <div class="section">
+        <h3>Appearance</h3>
+        <select id="theme" aria-label="Appearance">
+          <option value="system">Match system</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+      <div class="section">
+        <h3>Key</h3>
+        <span class="key"><i class="sw pub"></i>public API</span>
+      </div>
+    </section>
+  </aside>
+  <div id="side-grip" role="separator" aria-orientation="vertical" aria-controls="side" aria-label="Resize the side bar" tabindex="0" title="Drag to resize; double-click to reset"></div>
+  <div id="stage">
+    <div id="cy"><div id="message" hidden></div><div id="band" hidden></div></div>
+    <div id="picked" role="toolbar" aria-label="Selected functions" hidden>
+      <span id="picked-count"></span>
+      <button type="button" id="picked-toggle"></button>
+      <button type="button" id="picked-clear" class="x" title="Clear the selection (Esc)" aria-label="Clear the selection">×</button>
+    </div>
+  </div>
+</main>
 <div id="tip" hidden></div>
+<dialog id="usage" aria-labelledby="usage-title">
+  <div class="dhead"><h2 id="usage-title">Usage</h2><button type="button" class="close" title="Close (Esc)" aria-label="Close">×</button></div>
+  <dl>
+    <dt>Search</dt>
+    <dd>Start typing anywhere to search function names. <kbd>Enter</kbd> zooms to the matches, and <kbd>Esc</kbd> clears the search.</dd>
+    <dt>Hide calls</dt>
+    <dd>Hold <kbd>Shift</kbd> to hide new calls (green), or <kbd class="mod">Ctrl</kbd>&thinsp;<kbd>Shift</kbd> to hide removed calls (red). While you point at a function or package, the fading follows only the calls still shown.</dd>
+    <dt>Select</dt>
+    <dd><kbd>Shift</kbd>-drag a rectangle to select functions, and <kbd>Shift</kbd>-click a function or package to add or remove it. The box on any selected function checks off, or unchecks, the whole selection. <kbd>Esc</kbd> clears it.</dd>
+    <dt>Zoom and pan</dt>
+    <dd>The wheel zooms and <kbd>Ctrl</kbd>+wheel pans. In trackpad mode (under View), scrolling pans and pinching zooms.</dd>
+    <dt>Source cards</dt>
+    <dd>Drag a card's left or right side to resize it; double-click the side to reset.</dd>
+  </dl>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.35.0/dist/cytoscape.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/cytoscape-elk@2.4.0/dist/cytoscape-elk.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/highlight.min.js"></script>
 <script>
 {
 const DATA = __CGDIFF_DATA__;
 
+// Added and removed use their arrows' colours, deep enough for white text
+// (at least 4.5:1), so they stay distinct for colour-blind readers.
 const STATUS = {
-  added: {fill: '#d3f9d8', border: '#2b8a3e', text: 'added'},
-  removed: {fill: '#ffe3e3', border: '#c92a2a', text: 'removed'},
-  modified: {fill: '#fff3bf', border: '#e67700', text: 'body changed'},
-  context: {fill: '#f1f3f5', border: '#adb5bd', text: 'unchanged'},
+  added: {fill: '#1a7f37', border: '#116329', ink: '#ffffff', ring: '#116329', text: 'added'},
+  removed: {fill: '#c92a2a', border: '#82071e', ink: '#ffffff', ring: '#82071e', text: 'removed'},
+  modified: {fill: '#fff3bf', border: '#e67700', ink: '#1f2328', ring: '#e67700', text: 'body changed'},
+  context: {fill: '#f1f3f5', border: '#adb5bd', ink: '#495057', ring: '#6e7781', text: 'unchanged'},
 };
-const EDGE_TEXT = {added: 'new call', removed: 'removed call', context: 'unchanged call'};
-const MAX_SITES = 8;
+const EDGE_COLOR = {added: '#1a7f37', removed: '#c92a2a'};
+const MIN_CARD_WIDTH = 360;
+const WIDTH_KEY = 'cgdiff.cardWidth';
+const TRACKPAD_KEY = 'cgdiff.trackpad';
+const STRAIGHT_KEY = 'cgdiff.straight';
+const DONE_KEY = `cgdiff.done.${DATA.meta.base}..${DATA.meta.head}`;
 const FONT = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+// The check-off box in each node's top-right corner, and the room kept for it.
+// A package's box sits at the right end of its label, above the package.
+const BOX = 12, BOX_INSET = 5, BOX_ROOM = 16, GROUP_BOX_INSET = 2;
+const GROUP_FONT = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
+// A short wait before hovering fades the graph, so sweeping the pointer
+// across it does not flash.
+// Wheel zoom per pixel of travel. Pinches arrive in much smaller steps than
+// wheel notches; the cap keeps Ctrl plus a mouse wheel from leaping.
+const ZOOM_PER_PX = 0.002, PINCH_PER_PX = 0.01, MAX_ZOOM_STEP = 0.3;
+const ICONS = {
+  Copy: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+  Copied: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  GitHub: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>',
+  Zed: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 5h6l-6 6h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
 
 const $ = id => document.getElementById(id);
+const store = {
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch {} },
+  remove(key) { try { localStorage.removeItem(key); } catch {} },
+};
+
+// Appearance. The page's colours are light-dark() pairs, so pinning the
+// colour scheme picks a theme; the graph's colours are resolved again by
+// onTheme, which start() sets.
+const THEME_KEY = 'cgdiff.theme';
+let onTheme = () => {};
+function applyTheme(theme) {
+  document.documentElement.style.colorScheme = theme === 'light' || theme === 'dark' ? theme : '';
+  onTheme();
+}
+{
+  const saved = store.get(THEME_KEY);
+  const theme = saved === 'light' || saved === 'dark' ? saved : 'system';
+  $('theme').value = theme;
+  applyTheme(theme);
+  $('theme').addEventListener('change', e => {
+    if (e.target.value === 'system') store.remove(THEME_KEY); else store.set(THEME_KEY, e.target.value);
+    applyTheme(e.target.value);
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if ($('theme').value === 'system') onTheme();
+  });
+}
+
+// The side bar's width: dragged by its edge, or moved with the arrow keys
+// while the edge has focus, and kept by the browser.
+const SIDE_KEY = 'cgdiff.sideWidth';
+{
+  const side = $('side'), grip = $('side-grip');
+  const setWidth = w => {
+    side.style.width = Math.round(Math.max(160, Math.min(w, innerWidth * 0.7))) + 'px';
+    grip.setAttribute('aria-valuenow', String(side.getBoundingClientRect().width | 0));
+  };
+  const save = () => store.set(SIDE_KEY, String(side.getBoundingClientRect().width | 0));
+  const saved = Number(store.get(SIDE_KEY));
+  if (saved > 0) setWidth(saved);
+  grip.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    grip.classList.add('active');
+    const left = side.getBoundingClientRect().left;
+    const move = ev => setWidth(ev.clientX - left);
+    const done = () => {
+      grip.removeEventListener('pointermove', move);
+      grip.classList.remove('active');
+      save();
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', done, {once: true});
+    grip.addEventListener('pointercancel', done, {once: true});
+  });
+  grip.addEventListener('dblclick', () => {
+    side.style.width = '';
+    store.remove(SIDE_KEY);
+  });
+  grip.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    setWidth(side.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? -16 : 16));
+    save();
+  });
+}
+
+// Help. Cmd on a Mac, Ctrl elsewhere, works with Shift to hide removed calls.
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+document.querySelectorAll('kbd.mod').forEach(k => { k.textContent = MAC ? '⌘' : 'Ctrl'; });
+const usage = $('usage');
+$('help').addEventListener('click', () => usage.showModal());
+usage.querySelector('.close').addEventListener('click', () => usage.close());
+// A click on the backdrop lands on the dialog itself, outside its content.
+usage.addEventListener('click', e => { if (e.target === usage) usage.close(); });
+
 // Cytoscape needs plain colours, so resolve the theme's light-dark() values.
 const probe = document.body.appendChild(document.createElement('div'));
 probe.hidden = true;
 const css = name => { probe.style.color = `var(${name})`; return getComputedStyle(probe).color; };
-const s = DATA.meta.stats;
-document.title = DATA.meta.title + ' · cgdiff';
-$('title').textContent = DATA.meta.title;
-$('stats').textContent =
-  `${s.added} added, ${s.removed} removed, ${s.modified} changed functions · ` +
-  `${s.added_edges} new and ${s.removed_edges} removed calls`;
+// The header names the pull request, or the head commit, and links to it.
+const meta = DATA.meta;
+const heading = $('heading');
+const headline = meta.title || (meta.pr ? `Pull request #${meta.pr}` : 'cgdiff');
+$('repo').textContent = meta.repo || '';
+heading.textContent = headline;
+if (meta.pr && meta.title) {
+  const num = heading.insertBefore(document.createElement('span'), heading.firstChild);
+  num.className = 'num';
+  num.textContent = '#' + meta.pr;
+}
+if (meta.url) {
+  heading.href = meta.url;
+  heading.target = '_blank';
+  heading.rel = 'noopener';
+  heading.title = meta.pr ? 'Open the pull request on GitHub' : 'Compare the commits on GitHub';
+}
+document.title = `${meta.pr && meta.title ? `#${meta.pr} ` : ''}${headline} · ${meta.repo || 'cgdiff'}`;
+const reached = meta.stats.public_reached || 0;
+$('chain-count').textContent = `(${reached})`;
+if (!reached) {
+  $('chain').disabled = true;
+  $('chain-label').classList.add('off');
+}
+const tests = DATA.nodes.filter(n => n.test).length;
+$('tests-count').textContent = `(${tests})`;
+if (!tests) {
+  $('tests').disabled = true;
+  $('tests-label').classList.add('off');
+}
 
 function showMessage(text) {
   $('message').textContent = text;
@@ -86,19 +375,33 @@ if (typeof cytoscape === 'undefined' || typeof ELK === 'undefined') {
 }
 
 function start() {
+  const el = (tag, text, cls) => {
+    const e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  };
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+
   const measure = document.createElement('canvas').getContext('2d');
-  measure.font = FONT;
-  // "Outer.Inner.method(…)" -> "Outer.Inner" over "method(…)", to keep nodes narrow.
+  const textWidth = (text, font) => { measure.font = font; return measure.measureText(text).width; };
+  // "Outer.Inner.method(…)" -> "Outer.Inner." over "method(…)", to keep nodes narrow.
   const twoLines = s => {
     const paren = s.indexOf('(');
     const dot = (paren < 0 ? s : s.slice(0, paren)).lastIndexOf('.');
-    return dot < 0 ? s : s.slice(0, dot) + '\n' + s.slice(dot + 1);
+    return dot < 0 ? s : s.slice(0, dot + 1) + '\n' + s.slice(dot + 1);
   };
   const size = text => {
     const lines = text.split('\n');
-    return {w: Math.ceil(Math.max(...lines.map(l => measure.measureText(l).width))) + 20,
+    return {w: Math.ceil(Math.max(...lines.map(l => textWidth(l, FONT)))) + 20 + BOX_ROOM,
             h: lines.length * 15 + 12};
   };
+
+  // Check-off state is kept per base..head, in this browser only.
+  let saved = [];
+  try { saved = JSON.parse(store.get(DONE_KEY) || '[]'); } catch {}
+  const savedDone = new Set(Array.isArray(saved) ? saved : []);
 
   // Packages become compound nodes that contain their functions.
   const groupId = n => (n.in_repo ? 'pkg:' : 'ext:') + n.grp;
@@ -107,81 +410,431 @@ function start() {
   for (const n of DATA.nodes) {
     const parent = groupId(n);
     if (!groups.has(parent)) {
-      groups.set(parent, {data: {id: parent, group: true, label: n.in_repo ? n.grp : n.grp + ' (external)'}});
+      const label = n.in_repo ? n.grp : n.grp + ' (external)';
+      // Wide enough to keep the centred label clear of the box at the right
+      // (Cytoscape's padding adds 10 on each side).
+      const minW = Math.ceil(textWidth(label, GROUP_FONT)) + 2 * BOX;
+      groups.set(parent, {data: {id: parent, group: true, label, minW}});
     }
     const text = twoLines(n.short);
-    elements.push({data: {...n, parent, text, ...size(text)}});
+    elements.push({data: {...n, parent, text, ...size(text), done: savedDone.has(n.id)}});
   }
   DATA.edges.forEach((e, i) => elements.push({data: {...e, id: 'e' + i}}));
 
-  const style = [
-    {selector: 'node[!group]', style: {
-      'shape': 'round-rectangle', 'width': 'data(w)', 'height': 'data(h)',
-      'label': 'data(text)', 'text-wrap': 'wrap', 'line-height': 1.25,
-      'font-family': FONT.replace(/^12px /, ''), 'font-size': 12,
-      'text-valign': 'center', 'text-halign': 'center', 'color': '#1f2328',
-      'border-width': 1.5}},
-    ...Object.entries(STATUS).map(([k, v]) => ({selector: `node[status="${k}"]`, style: {
-      'background-color': v.fill, 'border-color': v.border}})),
-    {selector: 'node[status="removed"]', style: {'border-style': 'dashed'}},
-    {selector: 'node[status="context"]', style: {'color': '#495057'}},
-    {selector: 'node[?group]', style: {
-      'shape': 'round-rectangle', 'background-color': css('--group'), 'border-width': 1,
-      'border-color': css('--rule'), 'padding': 10, 'label': 'data(label)', 'font-size': 11,
-      'color': css('--mute'), 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -2}},
-    {selector: 'edge', style: {
-      'curve-style': 'bezier', 'width': 1.5, 'line-color': css('--edge'),
-      'target-arrow-shape': 'triangle', 'target-arrow-color': css('--edge'), 'arrow-scale': 0.9}},
-    {selector: 'edge[kind="added"]', style: {
-      'width': 3, 'line-color': '#2b8a3e', 'target-arrow-color': '#2b8a3e'}},
-    {selector: 'edge[kind="removed"]', style: {
-      'width': 2.5, 'line-style': 'dashed', 'line-color': '#c92a2a', 'target-arrow-color': '#c92a2a'}},
-    {selector: '.hit', style: {'border-width': 3, 'border-color': css('--hit')}},
-    {selector: '.faded', style: {'opacity': 0.15}},
-    {selector: '.hidden', style: {'display': 'none'}},
-  ];
-
-  const layout = {
-    name: 'elk', fit: true, padding: 30, animate: false,
-    // Extra top padding leaves room for the package label above each box.
-    nodeLayoutOptions: n => n.isParent() ? {'elk.padding': '[top=34,left=16,bottom=16,right=16]'} : {},
-    elk: {
-      'algorithm': 'layered', 'elk.direction': 'RIGHT',
-      'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-      'elk.layered.spacing.nodeNodeBetweenLayers': 50, 'elk.spacing.nodeNode': 14,
-      'elk.spacing.componentComponent': 40,
-    },
+  // An empty box; with `mark`, a filled box with a tick, or a dash when partial.
+  const boxIcon = (stroke, mark, partial) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${BOX}" height="${BOX}" viewBox="0 0 12 12">` +
+    `<rect x=".75" y=".75" width="10.5" height="10.5" rx="2.5" stroke="${stroke}" stroke-width="1.5" fill="${mark ? stroke : 'none'}"/>` +
+    (!mark ? '' : partial
+      ? `<path d="M3.3 6h5.4" stroke="${mark}" stroke-width="1.8" stroke-linecap="round"/>`
+      : `<path d="M3.2 6.3l1.9 1.9 3.8-4.3" fill="none" stroke="${mark}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`) +
+    '</svg>');
+  // Built again when the theme changes, since Cytoscape takes resolved colours.
+  const buildStyle = () => {
+    const groupBox = css('--mute'), groupFill = css('--group');
+    return [
+      {selector: 'node[!group]', style: {
+        'shape': 'round-rectangle', 'width': 'data(w)', 'height': 'data(h)',
+        'label': 'data(text)', 'text-wrap': 'wrap', 'line-height': 1.25,
+        'font-family': FONT.replace(/^12px /, ''), 'font-size': 12,
+        'text-valign': 'center', 'text-halign': 'center', 'text-margin-x': -BOX_ROOM / 2,
+        'color': '#1f2328', 'border-width': 1.5,
+        'background-width': BOX, 'background-height': BOX, 'background-fit': 'none',
+        'background-position-x': '100%', 'background-position-y': '0%',
+        'background-offset-x': -BOX_INSET, 'background-offset-y': BOX_INSET, 'background-clip': 'none'}},
+      ...Object.entries(STATUS).flatMap(([k, v]) => [
+        {selector: `node[status="${k}"]`, style: {
+          'background-color': v.fill, 'border-color': v.border, 'color': v.ink, 'outline-color': v.ring}},
+        {selector: `node[status="${k}"][!done]`, style: {'background-image': boxIcon(v.ink)}},
+        {selector: `node[status="${k}"][?done]`, style: {'background-image': boxIcon(v.ink, v.fill)}},
+      ]),
+      {selector: 'node[status="removed"]', style: {'border-style': 'dashed'}},
+      // A second ring outside the border marks the public API.
+      {selector: 'node[?public]', style: {'outline-width': 1.5, 'outline-offset': 2}},
+      {selector: 'node[?done]', style: {'opacity': 0.5}},
+      {selector: 'node[?group]', style: {
+        'shape': 'round-rectangle', 'background-color': groupFill, 'border-width': 1,
+        'border-color': css('--rule'), 'padding': 10, 'label': 'data(label)', 'font-size': 11,
+        'color': groupBox, 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -2,
+        'min-width': 'data(minW)', 'min-width-bias-left': '50%', 'min-width-bias-right': '50%',
+        'background-width': BOX, 'background-height': BOX, 'background-fit': 'none',
+        'background-position-x': '100%', 'background-position-y': '0%', 'background-clip': 'none',
+        'background-offset-x': -GROUP_BOX_INSET, 'background-offset-y': -(BOX + 3)}},
+      {selector: 'node[?group][box="none"]', style: {'background-image': boxIcon(groupBox)}},
+      {selector: 'node[?group][box="some"]', style: {'background-image': boxIcon(groupBox, groupFill, true)}},
+      {selector: 'node[?group][box="all"]', style: {'background-image': boxIcon(groupBox, groupFill)}},
+      // Calls are straight until laid out, and once their ends are dragged apart.
+      {selector: 'edge', style: {
+        'curve-style': 'bezier', 'width': 1.5, 'line-color': css('--edge'),
+        'target-arrow-shape': 'triangle', 'target-arrow-color': css('--edge'), 'arrow-scale': 0.9}},
+      {selector: 'edge[?route]', style: {
+        'curve-style': 'round-segments', 'segment-radius': 8, 'edge-distances': 'endpoints',
+        'segment-weights': e => e.data('route').weights, 'segment-distances': e => e.data('route').distances,
+        'source-endpoint': e => e.data('route').source, 'target-endpoint': e => e.data('route').target}},
+      {selector: 'edge[kind="added"]', style: {
+        'width': 3, 'line-color': EDGE_COLOR.added, 'target-arrow-color': EDGE_COLOR.added}},
+      {selector: 'edge[kind="removed"]', style: {
+        'width': 2.5, 'line-style': 'dashed', 'line-color': EDGE_COLOR.removed,
+        'target-arrow-color': EDGE_COLOR.removed}},
+      {selector: 'edge[kind="dispatch"]', style: {'line-style': 'dotted', 'target-arrow-fill': 'hollow'}},
+      {selector: '.hit', style: {'border-width': 3, 'border-color': css('--hit')}},
+      // A halo behind each selected function.
+      {selector: '.picked', style: {
+        'underlay-color': css('--hit'), 'underlay-opacity': 0.35, 'underlay-padding': 6,
+        'underlay-shape': 'round-rectangle'}},
+      {selector: '.faded, .unreached, .offfile', style: {'opacity': 0.15}},
+      // Calls of the kind hidden while Shift, or Cmd/Ctrl+Shift, is held.
+      {selector: '.held', style: {'display': 'none'}},
+      {selector: '.hidden', style: {'display': 'none'}},
+    ];
   };
 
+  const ELK_OPTIONS = {
+    'elk.algorithm': 'layered', 'elk.direction': 'RIGHT',
+    'elk.hierarchyHandling': 'INCLUDE_CHILDREN', 'elk.edgeRouting': 'ORTHOGONAL',
+    // One exit and one entry per function, rather than a line per call.
+    'elk.layered.mergeEdges': true,
+    'elk.layered.spacing.nodeNodeBetweenLayers': 50, 'elk.spacing.nodeNode': 14,
+    'elk.spacing.componentComponent': 40,
+  };
+  // Straight lines go between centres, so there is nothing to merge.
+  const STRAIGHT_OPTIONS = {...ELK_OPTIONS, 'elk.layered.mergeEdges': false};
+  let straight = store.get(STRAIGHT_KEY) === '1';
+  $('straight').checked = straight;
+  $('straight').addEventListener('change', e => {
+    straight = e.target.checked;
+    store.set(STRAIGHT_KEY, straight ? '1' : '0');
+    relayout();
+  });
+  // Packages keep room above their functions for the label and box, and are
+  // at least as wide as Cytoscape will draw them, with the functions centred.
+  const groupOptions = g => ({
+    'elk.padding': '[top=34,left=16,bottom=16,right=16]',
+    'elk.nodeSize.constraints': 'MINIMUM_SIZE', 'elk.nodeSize.minimum': `(${g.data('minW') + 32},0)`,
+    'elk.contentAlignment': 'H_CENTER V_TOP',
+  });
+
+  // Laid out by applyFilters at the end of start(), once the default filters
+  // have hidden what starts hidden.
+  const pane = $('cy');
+  // Selection is cgdiff's own (the `picked` class), so Cytoscape's is off.
   const cy = cytoscape({
-    container: $('cy'), elements: [...groups.values(), ...elements], style,
-    layout, minZoom: 0.05, maxZoom: 4, boxSelectionEnabled: false,
+    container: pane, elements: [...groups.values(), ...elements], style: buildStyle(),
+    layout: {name: 'preset'}, minZoom: 0.05, maxZoom: 4, boxSelectionEnabled: false,
+    autounselectify: true,
   });
   window.cy = cy; // for poking at the graph from devtools
+  onTheme = () => cy.style(buildStyle());
 
+  const functions = 'node[!group]';
   const visible = () => cy.elements().not('.hidden');
 
-  // Filters hide nodes, their edges, and packages left empty, then lay out
-  // what remains. ELK needs every edge endpoint and parent in the collection.
-  const shown = {external: true};
+  // The activity bar's one icon shows and hides the side bar, giving its
+  // room to the graph.
+  const toggleSide = $('toggle-side');
+  function showSide(on) {
+    $('side').hidden = !on;
+    $('side-grip').hidden = !on;
+    toggleSide.classList.toggle('on', on);
+    toggleSide.setAttribute('aria-pressed', String(on));
+  }
+  toggleSide.addEventListener('click', () => showSide($('side').hidden));
+  showSide(true);
+  // The graph pane changes size with the side bar, not only with the window.
+  new ResizeObserver(() => cy.resize()).observe(pane);
+
+  // Two layers of visibility. Filters (the view settings) pick the working
+  // set and re-run the layout. Checking a function off hides it in place, so
+  // the rest of the picture does not move while you work through it.
+  const shown = {external: true, chain: false, done: false, tests: false, calls: {}};
   document.querySelectorAll('[data-status]').forEach(box => shown[box.dataset.status] = box.checked);
-  function applyFilters() {
+  document.querySelectorAll('[data-kind]').forEach(box => shown.calls[box.dataset.kind] = box.checked);
+  const filtered = n => shown[n.data('status')] && (shown.external || n.data('in_repo'))
+    && (shown.chain || !n.data('chain')) && (shown.tests || !n.data('test'));
+  const callShown = e => (shown.chain || !e.data('chain')) && shown.calls[e.data('kind')] !== false;
+  // Unchanged functions are shown for the changes they connect to. Those the
+  // filters leave with no path to a change go too, such as the standard
+  // library functions that only tests call, while tests are hidden.
+  let stranded = new Set();
+  function strandedBy() {
+    const fns = cy.nodes(functions).filter(filtered);
+    const calls = fns.connectedEdges().filter(e => callShown(e) && fns.has(e.source()) && fns.has(e.target()));
+    const out = new Set();
+    for (const part of fns.union(calls).components()) {
+      const nodes = part.nodes();
+      if (nodes.every(n => n.data('status') === 'context')) nodes.forEach(n => out.add(n.id()));
+    }
+    return out;
+  }
+  const passes = n => filtered(n) && !stranded.has(n.id());
+  const working = () => cy.nodes(functions).filter(passes);
+
+  function updateVisibility() {
+    stranded = strandedBy();
     cy.batch(() => {
       cy.elements().removeClass('hidden');
-      const off = cy.nodes('[!group]').filter(n => !shown[n.data('status')] || (!shown.external && !n.data('in_repo')));
+      const off = cy.nodes(functions).filter(n => !passes(n) || (!shown.done && n.data('done')));
       off.addClass('hidden');
       off.connectedEdges().addClass('hidden');
+      cy.edges().filter(e => !callShown(e)).addClass('hidden');
       cy.nodes('[?group]').filter(g => g.children().not('.hidden').empty()).addClass('hidden');
+      cy.nodes('[?group]').forEach(g => {
+        const fns = g.children().filter(passes);
+        const done = fns.filter('[?done]').length;
+        g.data('box', done === 0 ? 'none' : done === fns.length ? 'all' : 'some');
+      });
+      cy.nodes('.picked.hidden').removeClass('picked');
     });
-    if (visible().nodes().nonempty()) visible().layout(layout).run();
+    updatePicked();
+    renderFiles();
+    refreshFade();
+    if (shownId && cy.getElementById(shownId).hasClass('hidden')) hideCard();
+  }
+
+  // ELK places the visible functions and routes each call around them in
+  // horizontal and vertical runs. Each route is kept as ELK drew it, with
+  // where its two functions stood, so dragging can bend it to fit; see
+  // reroute().
+  const elk = new ELK();
+  const routes = new Map();
+  let layoutRun = 0;
+  async function organize() {
+    const run = ++layoutRun;
+    const nodes = visible().nodes(functions);
+    if (nodes.empty()) return;
+    const packages = new Map();
+    for (const n of nodes) {
+      const g = n.parent();
+      if (!packages.has(g.id())) packages.set(g.id(), {id: g.id(), layoutOptions: groupOptions(g), children: []});
+      packages.get(g.id()).children.push({id: n.id(), width: n.data('w'), height: n.data('h')});
+    }
+    const calls = visible().edges();
+    let out;
+    try {
+      out = await elk.layout({id: 'root', layoutOptions: straight ? STRAIGHT_OPTIONS : ELK_OPTIONS,
+        children: [...packages.values()],
+        edges: calls.map(e => ({id: e.id(), sources: [e.source().id()], targets: [e.target().id()]}))});
+    } catch (err) {
+      console.error('layout failed', err);
+      return;
+    }
+    if (run !== layoutRun) return; // a later layout has started
+    // ELK places children relative to their package, and an edge's points
+    // relative to the package that contains it (the root for most calls).
+    const origin = {root: {x: 0, y: 0}};
+    const centre = {};
+    for (const g of out.children) {
+      origin[g.id] = {x: g.x, y: g.y};
+      for (const c of g.children) centre[c.id] = {x: g.x + c.x + c.width / 2, y: g.y + c.y + c.height / 2};
+    }
+    routes.clear();
+    cy.batch(() => {
+      nodes.forEach(n => n.position(centre[n.id()]));
+      for (const e of out.edges) {
+        const at = origin[e.container] || origin.root;
+        const points = [];
+        (e.sections || []).forEach((sec, i, all) => {
+          if (i) points.push(sec.startPoint);
+          points.push(...(sec.bendPoints || []));
+          if (i < all.length - 1) points.push(sec.endPoint);
+        });
+        const edge = cy.getElementById(e.id);
+        if (straight || !e.sections || !e.sections.length) {
+          edge.data('route', null);
+          continue;
+        }
+        const shift = p => ({x: p.x + at.x, y: p.y + at.y});
+        const r = {
+          source: {...edge.source().position()}, target: {...edge.target().position()},
+          start: shift(e.sections[0].startPoint), bends: points.map(shift),
+          end: shift(e.sections[e.sections.length - 1].endPoint),
+        };
+        routes.set(e.id, r);
+        edge.data('route', route(edge, r.start, r.bends, r.end));
+      }
+    });
+    cy.fit(visible(), 30);
+  }
+
+  // A route as Cytoscape's segments style takes it: the ends as offsets from
+  // each function's centre, and each bend as a fraction of the way from one
+  // end to the other plus a distance to the side of that line. Measuring
+  // from the ends, not the centres: Cytoscape takes the side from where the
+  // centres' line leaves each function, which turns around, mirroring every
+  // bend, once the two functions overlap along it.
+  function route(edge, start, bends, end) {
+    const S = edge.source().position(), T = edge.target().position();
+    const dx = end.x - start.x, dy = end.y - start.y, len2 = dx * dx + dy * dy;
+    if (len2 < 1) return null;
+    const len = Math.sqrt(len2);
+    // A straight run still needs one point.
+    const points = bends.length ? bends : [{x: (start.x + end.x) / 2, y: (start.y + end.y) / 2}];
+    const px = v => +v.toFixed(2);
+    return {
+      weights: points.map(p => +(((p.x - start.x) * dx + (p.y - start.y) * dy) / len2).toFixed(5)).join(' '),
+      distances: points.map(p => px(((p.y - start.y) * dx - (p.x - start.x) * dy) / len)).join(' '),
+      source: `${px(start.x - S.x)}px ${px(start.y - S.y)}px`,
+      target: `${px(end.x - T.x)}px ${px(end.y - T.y)}px`,
+    };
+  }
+
+  // Fits a laid-out route to its functions after either has been dragged.
+  // The ends move with their functions. The run leaving the source and the
+  // run reaching the target keep their direction, sliding the bend beside
+  // each end; the runs between stay put. Where that would turn a horizontal
+  // run around, the call takes a fresh elbow instead. Organize lays it all
+  // out again.
+  const STUB = 12; // how far an elbow runs out of and into its functions
+  const level = (a, b) => Math.abs(a.y - b.y) < 0.5;
+  const sign = v => (v > 0.5 ? 1 : v < -0.5 ? -1 : 0);
+  function reroute(edge, r) {
+    const S = edge.source().position(), T = edge.target().position();
+    const ds = {x: S.x - r.source.x, y: S.y - r.source.y}, dt = {x: T.x - r.target.x, y: T.y - r.target.y};
+    const by = d => p => ({x: p.x + d.x, y: p.y + d.y});
+    const start = by(ds)(r.start), end = by(dt)(r.end);
+    if (Math.abs(ds.x - dt.x) < 0.5 && Math.abs(ds.y - dt.y) < 0.5) {
+      return route(edge, start, r.bends.map(by(ds)), end);
+    }
+    const bends = r.bends.map(p => ({...p}));
+    const n = bends.length;
+    if (n) {
+      if (level(r.start, r.bends[0])) bends[0].y = start.y; else bends[0].x = start.x;
+      if (level(r.bends[n - 1], r.end)) bends[n - 1].y = end.y; else bends[n - 1].x = end.x;
+    }
+    const was = [r.start, ...r.bends, r.end], now = [start, ...bends, end];
+    const fits = now.every((p, i) => {
+      if (!i) return true;
+      const q = now[i - 1], wp = was[i], wq = was[i - 1];
+      if (level(wq, wp)) return level(q, p) && sign(p.x - q.x) === sign(wp.x - wq.x);
+      if (Math.abs(p.x - q.x) >= 0.5) return false;
+      // Upright runs may shrink or flip, except at the ends, where flipping
+      // would turn back into the function.
+      return (i > 1 && i < now.length - 1) || sign(p.y - q.y) === sign(wp.y - wq.y);
+    });
+    if (fits) return route(edge, start, bends, end);
+    return elbow(edge, r, start, end);
+  }
+  // Out of the source and into the target the way the laid-out route went:
+  // across at the middle when there is room, otherwise around, between the
+  // two functions or below both.
+  function elbow(edge, r, start, end) {
+    const first = r.bends[0] || r.end, last = r.bends[r.bends.length - 1] || r.start;
+    if (!level(r.start, first) || !level(last, r.end)) return null;
+    const out = sign(first.x - r.start.x) || 1, into = sign(r.end.x - last.x) || 1;
+    if (Math.abs(start.y - end.y) < 0.5 && sign(end.x - start.x) === out && out === into) {
+      return route(edge, start, [], end);
+    }
+    if (out !== into) { // out and back in on the same side
+      const x = out > 0 ? Math.max(start.x, end.x) + STUB : Math.min(start.x, end.x) - STUB;
+      return route(edge, start, [{x, y: start.y}, {x, y: end.y}], end);
+    }
+    if ((end.x - start.x) * out >= 2 * STUB) {
+      const x = (start.x + end.x) / 2;
+      return route(edge, start, [{x, y: start.y}, {x, y: end.y}], end);
+    }
+    const box = n => n.boundingBox({includeLabels: false, includeOverlays: false, includeUnderlays: false});
+    const sb = box(edge.source()), tb = box(edge.target());
+    const y = sb.y2 + STUB < tb.y1 ? (sb.y2 + tb.y1) / 2
+      : tb.y2 + STUB < sb.y1 ? (tb.y2 + sb.y1) / 2
+      : Math.max(sb.y2, tb.y2) + STUB;
+    const x1 = start.x + out * STUB, x2 = end.x - into * STUB;
+    return route(edge, start, [{x: x1, y: start.y}, {x: x1, y}, {x: x2, y}, {x: x2, y: end.y}], end);
+  }
+
+  let layoutFrame = 0;
+  function relayout() {
+    cancelAnimationFrame(layoutFrame);
+    layoutFrame = requestAnimationFrame(organize);
+  }
+  function applyFilters() {
+    updateVisibility();
+    relayout();
   }
   document.querySelectorAll('[data-status]').forEach(box => box.addEventListener('change', () => {
     shown[box.dataset.status] = box.checked;
     applyFilters();
   }));
+  document.querySelectorAll('[data-kind]').forEach(box => box.addEventListener('change', () => {
+    shown.calls[box.dataset.kind] = box.checked;
+    applyFilters();
+  }));
   $('external').addEventListener('change', e => { shown.external = e.target.checked; applyFilters(); });
+  $('tests').addEventListener('change', e => { shown.tests = e.target.checked; applyFilters(); });
+  $('chain').addEventListener('change', e => { shown.chain = e.target.checked; applyFilters(); });
+  $('show-done').addEventListener('change', e => { shown.done = e.target.checked; applyFilters(); });
 
-  $('fit').addEventListener('click', () => cy.fit(visible(), 30));
+  function setDone(nodes, value) {
+    nodes.data('done', value);
+    store.set(DONE_KEY, JSON.stringify(cy.nodes('[?done]').map(n => n.id())));
+    updateVisibility();
+  }
+
+  // The box sits in the node's top-right corner; a tap there toggles it.
+  function onBox(node, at) {
+    const p = node.position();
+    const right = p.x + node.width() / 2, top = p.y - node.height() / 2;
+    return at.x >= right - BOX_INSET - BOX - 3 && at.x <= right + 2
+        && at.y >= top - 2 && at.y <= top + BOX_INSET + BOX + 3;
+  }
+  // A package's box is above its top-right corner, outside the package, so
+  // taps on it reach the background; this finds the package.
+  function groupBoxAt(at) {
+    return cy.nodes('[?group]').not('.hidden').filter(g => {
+      const p = g.position();
+      // width() and height() leave out the padding.
+      const pad = g.numericStyle('padding');
+      const right = p.x + g.width() / 2 + pad, top = p.y - g.height() / 2 - pad;
+      return at.x >= right - GROUP_BOX_INSET - BOX - 3 && at.x <= right + 2
+          && at.y >= top - BOX - 6 && at.y <= top;
+    })[0];
+  }
+  function toggleGroup(g) {
+    const fns = g.children().filter(passes);
+    setDone(fns, !fns.every(n => n.data('done')));
+  }
+
+  // Wheel input, taken before Cytoscape sees it. By default the wheel zooms
+  // and Ctrl+wheel pans. In trackpad mode two-finger scrolling pans, and
+  // pinching, which browsers report as Ctrl+wheel, zooms.
+  let trackpad = store.get(TRACKPAD_KEY) === '1';
+  $('trackpad').checked = trackpad;
+  $('trackpad').addEventListener('change', e => {
+    trackpad = e.target.checked;
+    store.set(TRACKPAD_KEY, trackpad ? '1' : '0');
+  });
+  function onWheel(e) {
+    if (!pane.contains(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type !== 'wheel') return; // legacy duplicates of the same scroll
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? pane.clientHeight : 1;
+    let dx = e.deltaX * unit, dy = e.deltaY * unit;
+    if (trackpad ? e.ctrlKey : !e.ctrlKey) {
+      const rate = e.ctrlKey ? PINCH_PER_PX : ZOOM_PER_PX;
+      const box = pane.getBoundingClientRect();
+      cy.zoom({
+        level: clamp(cy.zoom() * Math.exp(clamp(-dy * rate, -MAX_ZOOM_STEP, MAX_ZOOM_STEP)), cy.minZoom(), cy.maxZoom()),
+        renderedPosition: {x: e.clientX - box.left, y: e.clientY - box.top},
+      });
+    } else {
+      if (e.shiftKey && !dx) [dx, dy] = [dy, 0];
+      cy.panBy({x: -dx, y: -dy});
+    }
+  }
+  for (const type of ['wheel', 'mousewheel', 'DOMMouseScroll']) {
+    pane.parentElement.addEventListener(type, onWheel, {capture: true, passive: false});
+  }
+
+  // The container can change size without a window resize (the header
+  // rewrapping, a split pane), so measure it again before fitting.
+  $('center').addEventListener('click', () => {
+    cy.resize();
+    cy.animate({fit: {eles: visible(), padding: 30}, duration: 200});
+  });
+  $('organize').addEventListener('click', () => {
+    cy.resize();
+    organize();
+  });
 
   // Search highlights matching functions and fades the rest; Enter zooms to them.
   $('search').addEventListener('input', () => {
@@ -189,85 +842,773 @@ function start() {
     cy.batch(() => {
       cy.elements().removeClass('hit faded');
       if (!q) return;
-      const hits = cy.nodes('[!group]').filter(n =>
+      const hits = cy.nodes(functions).filter(n =>
         n.data('label').toLowerCase().includes(q) || n.id().toLowerCase().includes(q));
       hits.addClass('hit');
-      cy.nodes('[!group]').not(hits).addClass('faded');
+      cy.nodes(functions).not(hits).addClass('faded');
       cy.edges().not(hits.connectedEdges()).addClass('faded');
     });
   });
   $('search').addEventListener('keydown', e => {
+    const search = e.target;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation(); // leave the card and selection alone
+      if (search.value) {
+        search.value = '';
+        search.dispatchEvent(new Event('input'));
+      }
+      search.blur();
+      return;
+    }
     const hits = cy.nodes('.hit').not('.hidden');
     if (e.key === 'Enter' && hits.nonempty()) cy.animate({fit: {eles: hits, padding: 80}, duration: 250});
   });
-
-  // Hover (or tap) shows details.
-  const tip = $('tip');
-  const line = (text, cls) => {
-    const div = document.createElement('div');
-    div.textContent = text;
-    if (cls) div.className = cls;
-    return div;
+  // Typing a character anywhere but a text field starts a new search. Focus
+  // moves before the key's default action, so the character lands in the
+  // search box, replacing the old query.
+  const typing = () => {
+    const a = document.activeElement;
+    return !!a && (a.matches('input[type=search], input[type=text], textarea, select') || a.isContentEditable);
   };
-  const label = id => { const n = cy.getElementById(id); return n.nonempty() ? n.data('label') : id; };
+  document.addEventListener('keydown', e => {
+    if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (typing() || usage.open) return;
+    $('search').focus();
+    $('search').select();
+  });
 
-  function nodeTip(n) {
+  // Explorer: the files that define a visible function, as a tree with
+  // single-child folders merged. Hovering a file or folder fades functions
+  // defined elsewhere; its box checks off all of its functions in the working set.
+  const collapsed = new Set();
+  const rowNodes = new Map(); // row key -> its functions, to restore the hover fade after a redraw
+  let hoveredRow = null;
+
+  function focusOn(nodes) {
+    cy.batch(() => {
+      cy.elements().removeClass('offfile');
+      if (!nodes) return;
+      cy.nodes(functions).not(nodes).addClass('offfile');
+      cy.edges().not(nodes.connectedEdges()).addClass('offfile');
+    });
+  }
+
+  function treeRow(kind, label, path, nodes, depth) {
+    const key = kind + ':' + path;
+    rowNodes.set(key, nodes);
+    const row = el('div', null, 'row ' + kind);
+    row.style.paddingLeft = 4 + depth * 12 + 'px';
+    row.title = path;
+    const open = !collapsed.has(path);
+    const name = el('button', label, 'name');
+    name.type = 'button';
+    if (kind === 'dir') name.setAttribute('aria-expanded', String(open));
+    const done = nodes.filter('[?done]').length;
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = done === nodes.length;
+    box.indeterminate = done > 0 && done < nodes.length;
+    box.setAttribute('aria-label', `Check off the functions in ${path}`);
+    box.addEventListener('change', () => setDone(nodes, box.checked));
+    row.append(el('span', kind === 'dir' ? (open ? '▾' : '▸') : '', 'twist'), name,
+               el('span', String(nodes.not('.hidden').length), 'n'), box);
+    // A folder opens and closes; a file zooms the graph to its functions.
+    row.addEventListener('click', e => {
+      if (e.target === box) return;
+      if (kind === 'dir') {
+        if (open) collapsed.add(path); else collapsed.delete(path);
+        renderFiles();
+      } else {
+        const v = nodes.not('.hidden');
+        if (v.nonempty()) cy.animate({fit: {eles: v, padding: 80}, duration: 250});
+      }
+    });
+    row.addEventListener('mouseenter', () => { hoveredRow = key; focusOn(nodes); });
+    row.addEventListener('mouseleave', () => { hoveredRow = null; focusOn(null); });
+    return row;
+  }
+
+  const anyShown = list => list.some(n => !n.hasClass('hidden'));
+  const byName = ([a], [b]) => a.localeCompare(b);
+  function dirRows(dir, prefix, depth) {
+    const out = [];
+    for (const [first, top] of [...dir.dirs].sort(byName)) {
+      if (!anyShown(top.nodes)) continue;
+      let label = first, path = prefix + first, sub = top;
+      for (;;) {
+        const dirs = [...sub.dirs].filter(([, d]) => anyShown(d.nodes));
+        if (dirs.length !== 1 || [...sub.files.values()].some(anyShown)) break;
+        label += '/' + dirs[0][0];
+        path += '/' + dirs[0][0];
+        sub = dirs[0][1];
+      }
+      out.push(treeRow('dir', label, path, cy.collection(sub.nodes), depth));
+      if (!collapsed.has(path)) out.push(...dirRows(sub, path + '/', depth + 1));
+    }
+    for (const [name, nodes] of [...dir.files].sort(byName)) {
+      if (anyShown(nodes)) out.push(treeRow('file', name, prefix + name, cy.collection(nodes), depth));
+    }
+    return out;
+  }
+
+  function renderFiles() {
+    const work = working();
+    const root = {dirs: new Map(), files: new Map(), nodes: []};
+    for (const n of work) {
+      const file = n.data('file');
+      if (!file) continue;
+      const parts = file.split('/');
+      let dir = root;
+      for (const part of parts.slice(0, -1)) {
+        if (!dir.dirs.has(part)) dir.dirs.set(part, {dirs: new Map(), files: new Map(), nodes: []});
+        dir = dir.dirs.get(part);
+        dir.nodes.push(n);
+      }
+      const name = parts[parts.length - 1];
+      if (!dir.files.has(name)) dir.files.set(name, []);
+      dir.files.get(name).push(n);
+    }
+    rowNodes.clear();
+    const rows = dirRows(root, '', 0);
+    $('tree').replaceChildren(...(rows.length ? rows : [el('div', 'No files', 'empty')]));
+    $('progress').textContent = `${work.filter('[?done]').length} of ${work.length} checked off`;
+    // The row under the pointer may have just been replaced; keep its fade.
+    if (!rowNodes.has(hoveredRow)) hoveredRow = null;
+    focusOn(hoveredRow ? rowNodes.get(hoveredRow) : null);
+  }
+
+  // Syntax highlighting. Each side of a function is highlighted whole, so
+  // comments and strings spanning lines come out right, then split into lines.
+  const LANG = DATA.meta.lang;
+  const canHighlight = typeof hljs !== 'undefined' && !!hljs.getLanguage(LANG);
+  const ESCAPES = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+  const escapeHtml = t => t.replace(/[&<>"']/g, c => ESCAPES[c]);
+  function highlightLines(lines) {
+    if (!canHighlight) return lines.map(escapeHtml);
+    const html = hljs.highlight(lines.join('\n'), {language: LANG, ignoreIllegals: true}).value;
+    // highlight.js output is escaped text and <span> tags. A span still open at
+    // a line break is closed there and reopened on the next line.
+    const out = [];
+    const open = [];
+    let line = '';
+    for (const tok of html.match(/<span[^>]*>|<\/span>|\n|[^<\n]+/g) || []) {
+      if (tok === '\n') {
+        out.push(line + '</span>'.repeat(open.length));
+        line = open.join('');
+      } else {
+        if (tok === '</span>') open.pop();
+        else if (tok.startsWith('<span')) open.push(tok);
+        line += tok;
+      }
+    }
+    out.push(line);
+    return out;
+  }
+  const highlighted = new Map();
+  function highlightSides(id, code) {
+    if (!highlighted.has(id)) {
+      highlighted.set(id, {old: code.old ? highlightLines(code.old.lines) : [],
+                           new: code.new ? highlightLines(code.new.lines) : []});
+    }
+    return highlighted.get(id);
+  }
+
+  // Line links: Zed opens the base snapshot or the head checkout; GitHub opens
+  // the line in the pull request's diff when the diff shows it, and otherwise
+  // in the commit.
+  const LINKS = DATA.meta.links || {};
+  const urlPath = p => p.split('/').map(encodeURIComponent).join('/');
+  const inRanges = (ranges, n) => (ranges || []).some(([a, b]) => n >= a && n <= b);
+  function lineLinks(side, file, line) {
+    const out = [];
+    if (LINKS.zed) out.push({name: 'Zed', href: `zed://file${urlPath(`${LINKS.zed[side]}/${file}`)}:${line}`});
+    const gh = LINKS.github;
+    if (gh) {
+      const anchor = gh.pr && gh.anchors[file];
+      out.push({name: 'GitHub', href: anchor && inRanges(gh.shown[side][file], line)
+        ? `https://github.com/${gh.repo}/pull/${gh.pr}/changes#diff-${anchor}${side === 'old' ? 'L' : 'R'}${line}`
+        : `https://github.com/${gh.repo}/blob/${side === 'old' ? gh.base : gh.head}/${urlPath(file)}#L${line}`});
+    }
+    return out;
+  }
+
+  // Source cards: details, plus the function's source as a side-by-side diff.
+  // Clicking a function opens its card under it; the card follows the function
+  // as the graph moves, and closes on Escape, its close button, or a click on
+  // the background.
+  const tip = $('tip');
+  const lnk = el('div');
+  lnk.id = 'lnk';
+  lnk.hidden = true;
+
+  function nodeCard(n) {
     const d = n.data();
-    const parts = [line(d.label, 'name'), line(d.in_repo ? d.grp : d.grp + ' (external)', 'dim')];
-    parts.push(line(STATUS[d.status].text + (d.previous_id ? ', signature changed' : '')));
-    if (d.previous_id) parts.push(line('was ' + d.previous_id, 'dim'));
-    if (d.file) parts.push(line(`${d.file}:${d.start}`, 'dim'));
+    const head = el('div', null, 'head');
+    const status = [STATUS[d.status].text];
+    if (d.previous_id) status.push('signature changed');
+    if (d.public) status.push('public API');
+    if (d.done) status.push('checked off');
+    const close = el('button', '×', 'close');
+    close.type = 'button';
+    close.title = 'Close (Esc)';
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', hideCard);
+    head.append(close, el('div', d.label, 'name'),
+      el('div', d.in_repo ? d.grp : d.grp + ' (external)', 'dim'),
+      el('div', status.join(' · ')));
+    if (d.previous_id) head.append(el('div', 'was ' + d.previous_id, 'dim'));
     const callers = n.incomers('edge').not('.hidden').length;
     const callees = n.outgoers('edge').not('.hidden').length;
-    parts.push(line(`${callers} caller${callers === 1 ? '' : 's'} and ${callees} callee${callees === 1 ? '' : 's'} shown`, 'dim'));
-    return parts;
+    head.append(el('div', `${plural(callers, 'caller')} and ${plural(callees, 'callee')} shown`, 'dim'));
+    if (d.code) return [head, sourceView(d.id, d.code)];
+    if (d.file) head.append(el('div', `${d.file}:${d.start}`, 'dim'));
+    return [head];
   }
 
-  function edgeTip(e) {
-    const d = e.data();
-    const parts = [line(`${label(d.source)} → ${label(d.target)}`, 'name'), line(EDGE_TEXT[d.kind])];
-    if (d.sites.length) {
-      const list = document.createElement('ul');
-      for (const site of d.sites.slice(0, MAX_SITES)) {
-        const li = document.createElement('li');
-        const code = document.createElement('code');
-        code.textContent = site;
-        li.append(code);
-        list.append(li);
+  function colgroup(widths) {
+    const g = el('colgroup');
+    for (const w of widths) {
+      const c = el('col');
+      if (w) c.style.width = w;
+      g.append(c);
+    }
+    return g;
+  }
+
+  function heading(text, span) {
+    const th = el('th', text);
+    th.colSpan = span;
+    return th;
+  }
+
+  // Every cell of a line says which line it is, so hovering anywhere on the
+  // line offers its links.
+  function cell(text, cls, at) {
+    const td = el('td', text, cls);
+    if (at) Object.assign(td.dataset, at);
+    return td;
+  }
+  function codeCell(html, cls, at) {
+    const td = cell(null, cls, at);
+    td.innerHTML = html; // escaped by highlight.js or escapeHtml
+    return td;
+  }
+  const lineOf = (sideName, side, i) => ({side: sideName, file: side.file, line: side.start + i});
+
+  // Marks [start, end) character ranges of a highlighted line, splitting
+  // highlight.js's text nodes where a range starts or ends inside one.
+  function markWords(td, ranges) {
+    if (!ranges || !ranges.length) return;
+    const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) texts.push(t);
+    let offset = 0;
+    for (const t of texts) {
+      const start = offset, end = offset + t.length;
+      offset = end;
+      const cuts = ranges.filter(([a, b]) => a < end && b > start)
+        .map(([a, b]) => [Math.max(a, start) - start, Math.min(b, end) - start]);
+      if (!cuts.length) continue;
+      const parts = document.createDocumentFragment();
+      let at = 0;
+      for (const [a, b] of cuts) {
+        if (a > at) parts.append(t.data.slice(at, a));
+        parts.append(el('mark', t.data.slice(a, b), 'wd'));
+        at = b;
       }
-      parts.push(line(`${d.sites.length} call site${d.sites.length === 1 ? '' : 's'}` +
-        (d.kind === 'removed' ? ' in base' : ''), 'dim'), list);
-      if (d.sites.length > MAX_SITES) parts.push(line(`and ${d.sites.length - MAX_SITES} more`, 'dim'));
+      if (at < t.length) parts.append(t.data.slice(at));
+      t.replaceWith(parts);
     }
-    return parts;
   }
 
-  function place(x, y) {
-    const pad = 14;
-    const {width, height} = tip.getBoundingClientRect();
-    tip.style.left = Math.max(4, Math.min(x + pad, innerWidth - width - 4)) + 'px';
-    tip.style.top = Math.max(4, (y + pad + height > innerHeight) ? y - height - pad : y + pad) + 'px';
+  // One side of a diff row: line number, +/- sign, text. A null side is padding.
+  function cells(sideName, side, lines, i, kind, sign, last, words) {
+    if (i == null) return [el('td', null, 'no none'), el('td', null, 'sg none'), el('td', null, 'tx none' + last)];
+    const at = lineOf(sideName, side, i);
+    const text = codeCell(lines[i], 'tx ' + kind + last, at);
+    markWords(text, words);
+    return [cell(String(side.start + i), 'no ' + kind, at), cell(sign, 'sg ' + kind, at), text];
   }
 
-  function show(evt) {
-    const t = evt.target;
-    tip.replaceChildren(...(t.isNode() ? nodeTip(t) : edgeTip(t)));
-    tip.hidden = false;
-    if (evt.originalEvent && 'clientX' in evt.originalEvent) {
-      place(evt.originalEvent.clientX, evt.originalEvent.clientY);
+  function sourceView(id, code) {
+    const table = el('table', null, 'src');
+    const head = el('tr');
+    const body = el('tbody');
+    const where = (side, w) => `${side} · ${w.file}:${w.start}`;
+    const hl = highlightSides(id, code);
+    // An added or removed function has one side, so it gets the whole width.
+    const only = code.rows && !(code.old && code.new) ? (code.old ? 'old' : 'new') : null;
+    if (only) {
+      const side = code[only], removed = only === 'old';
+      table.append(colgroup(['3.5em', '1.4em', '']));
+      head.append(heading(where(removed ? 'base' : 'head', side), 3));
+      hl[only].forEach((_, i) => {
+        const row = el('tr', null, 'chg');
+        row.append(...cells(only, side, hl[only], i, removed ? 'del' : 'add', removed ? '−' : '+', ''));
+        body.append(row);
+      });
+    } else if (code.rows) {
+      table.append(colgroup(['3.5em', '1.4em', '', '3.5em', '1.4em', '']));
+      head.append(heading(where('base', code.old), 3), heading(where('head', code.new), 3));
+      for (const [oi, ni, changed, oldWords, newWords] of code.rows) {
+        const row = el('tr', null, changed ? 'chg' : null);
+        row.append(...cells('old', code.old, hl.old, oi, changed ? 'del' : '', changed ? '−' : '', ' mid', oldWords),
+                   ...cells('new', code.new, hl.new, ni, changed ? 'add' : '', changed ? '+' : '', '', newWords));
+        body.append(row);
+      }
     } else {
-      // Touch taps report no client position; anchor to the element instead.
-      const box = $('cy').getBoundingClientRect();
-      const at = evt.renderedPosition || (t.isNode() ? t.renderedPosition() : t.renderedMidpoint());
-      place(box.left + at.x, box.top + at.y);
+      table.append(colgroup(['3.5em', '']));
+      head.append(heading(where('unchanged', code.new), 2));
+      hl.new.forEach((html, i) => {
+        const row = el('tr');
+        const at = lineOf('new', code.new, i);
+        row.append(cell(String(code.new.start + i), 'no', at), codeCell(html, 'tx', at));
+        body.append(row);
+      });
     }
+    const thead = el('thead');
+    thead.append(head);
+    table.append(thead, body);
+    const scroller = el('div', null, 'body');
+    scroller.append(table);
+    return scroller;
   }
 
-  const targets = 'node[!group], edge';
-  cy.on('mouseover tap', targets, show);
-  cy.on('mousemove', targets, evt => place(evt.originalEvent.clientX, evt.originalEvent.clientY));
-  cy.on('mouseout', targets, () => { tip.hidden = true; });
-  cy.on('tap', evt => { if (evt.target === cy) tip.hidden = true; });
+  // Source cards share one width, which dragging either side changes. It is
+  // remembered for later cards and, where storage is allowed, later visits.
+  // A card showing one column of source (an added, removed or unchanged
+  // function) is half as wide as a side-by-side diff.
+  const DEFAULT_CARD_WIDTH = 1000;
+  let cardWidth = Number(store.get(WIDTH_KEY)) || DEFAULT_CARD_WIDTH;
+  let cardScale = 1;
+  const fitWidth = w => Math.max(MIN_CARD_WIDTH, Math.min(w, innerWidth - 8));
+  let resizing = false;
+
+  function grip(side) {
+    const g = el('div', null, 'grip ' + side);
+    g.title = 'Drag to resize; double-click to reset';
+    g.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      g.setPointerCapture(e.pointerId);
+      g.classList.add('active');
+      resizing = true;
+      hideLinks();
+      const box = tip.getBoundingClientRect();
+      const startX = e.clientX;
+      const move = ev => {
+        const dx = ev.clientX - startX;
+        // The opposite edge stays put, and the card stays on screen.
+        if (side === 'r') {
+          tip.style.width = Math.max(MIN_CARD_WIDTH, Math.min(box.width + dx, innerWidth - box.left - 4)) + 'px';
+        } else {
+          const w = Math.max(MIN_CARD_WIDTH, Math.min(box.width - dx, box.right - 4));
+          tip.style.width = w + 'px';
+          tip.style.left = box.right - w + 'px';
+        }
+      };
+      const done = () => {
+        g.removeEventListener('pointermove', move);
+        g.classList.remove('active');
+        resizing = false;
+        cardWidth = tip.getBoundingClientRect().width / cardScale;
+        store.set(WIDTH_KEY, String(Math.round(cardWidth)));
+      };
+      g.addEventListener('pointermove', move);
+      g.addEventListener('lostpointercapture', done, {once: true});
+    });
+    g.addEventListener('dblclick', () => {
+      cardWidth = DEFAULT_CARD_WIDTH;
+      store.remove(WIDTH_KEY);
+      const box = tip.getBoundingClientRect();
+      const w = fitWidth(cardWidth * cardScale);
+      tip.style.width = w + 'px';
+      if (side === 'l') tip.style.left = Math.max(4, box.right - w) + 'px';
+    });
+    return g;
+  }
+
+  // Under the node, centred on it. Only a node near the bottom of the window,
+  // with more room above it, gets its card above. The card shrinks to fit,
+  // and stays below the header when its node is panned out of view.
+  const MIN_ROOM = 240;
+  function place(node) {
+    const gap = 8, edge = 4;
+    const box = pane.getBoundingClientRect();
+    const bb = node.renderedBoundingBox({includeLabels: false, includeOverlays: false});
+    const top = box.top + bb.y1, bottom = box.top + bb.y2, middle = box.left + (bb.x1 + bb.x2) / 2;
+    tip.style.maxHeight = '';
+    const w = tip.offsetWidth, natural = tip.offsetHeight;
+    const ceiling = box.top + edge, floor = innerHeight - edge;
+    const belowTop = Math.max(ceiling, bottom + gap), aboveBottom = Math.min(floor, top - gap);
+    const below = floor - belowTop, above = aboveBottom - ceiling;
+    const down = natural <= below || below >= MIN_ROOM || below >= above;
+    const h = Math.min(natural, Math.max(0, down ? below : above));
+    if (h < natural) tip.style.maxHeight = h + 'px';
+    tip.style.left = clamp(middle - w / 2, edge, innerWidth - w - edge) + 'px';
+    tip.style.top = (down ? belowTop : aboveBottom - h) + 'px';
+  }
+
+  let shownId = null;
+  function hideCard() {
+    tip.hidden = true;
+    hideLinks();
+    shownId = null;
+  }
+
+  function openCard(node) {
+    shownId = node.id();
+    const parts = nodeCard(node);
+    const wide = parts.length > 1;
+    const code = node.data('code');
+    cardScale = code && code.rows && code.old && code.new ? 1 : 0.5;
+    hideLinks();
+    tip.replaceChildren(...parts, ...(wide ? [grip('l'), grip('r')] : []), lnk);
+    tip.classList.toggle('wide', wide);
+    tip.style.width = wide ? fitWidth(cardWidth * cardScale) + 'px' : '';
+    tip.hidden = false;
+    place(node);
+    // Open at the first change rather than at the signature.
+    const scroller = tip.querySelector('.body');
+    const first = tip.querySelector('tr.chg');
+    if (scroller && first) scroller.scrollTop = Math.max(0, first.offsetTop - 48);
+  }
+
+  let placeFrame = 0;
+  function follow() {
+    if (tip.hidden) return;
+    cancelAnimationFrame(placeFrame);
+    placeFrame = requestAnimationFrame(() => {
+      const n = shownId && cy.getElementById(shownId);
+      if (!tip.hidden && n && n.nonempty()) {
+        hideLinks();
+        place(n);
+      }
+    });
+  }
+  cy.on('viewport resize', follow);
+  cy.on('position', functions, evt => { if (evt.target.id() === shownId) follow(); });
+
+  // The box of a selected function checks off, or unchecks, the selection.
+  cy.on('tap', functions, evt => {
+    const n = evt.target;
+    if (onBox(n, evt.position)) {
+      if (n.hasClass('picked')) togglePicked(); else setDone(n, !n.data('done'));
+    } else if (!tip.hidden && shownId === n.id()) hideCard();
+    else openCard(n);
+  });
+  // A click on the background closes the card, or else clears the selection.
+  const dismiss = () => { if (!tip.hidden) hideCard(); else pick(picked(), false); };
+  cy.on('tap', evt => {
+    const t = evt.target;
+    if (!(t === cy || t.isEdge() || t.data('group'))) return;
+    const g = groupBoxAt(evt.position);
+    if (g) toggleGroup(g); else dismiss();
+  });
+  cy.on('mousemove', evt => {
+    const h = hovered();
+    if (!h || h.data('group')) pane.style.cursor = groupBoxAt(evt.position) ? 'pointer' : '';
+  });
+  // The help dialog closes itself on Escape.
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !usage.open) dismiss(); });
+
+  // Line links appear just above the pointer on the hovered line, so moving
+  // straight up reaches them, and stay while the pointer is on the line or on
+  // them. They catch up when the pointer rests further along the line.
+  let linkTimer = 0, restTimer = 0, anchorX = 0;
+  let lit = [];
+  function light(cells) {
+    lit.forEach(c => c.classList.remove('hl'));
+    lit = cells;
+    lit.forEach(c => c.classList.add('hl'));
+  }
+  function hideLinks() {
+    clearTimeout(linkTimer);
+    clearTimeout(restTimer);
+    lnk.hidden = true;
+    light([]);
+  }
+  const hideLinksSoon = () => { clearTimeout(linkTimer); linkTimer = setTimeout(hideLinks, 250); };
+
+  function copyText(text) {
+    const fallback = () => {
+      const area = el('textarea');
+      area.value = text;
+      area.style.cssText = 'position:fixed;opacity:0';
+      document.body.append(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      if (!ok) throw new Error('copy failed');
+    };
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).catch(fallback);
+    return new Promise(resolve => resolve(fallback()));
+  }
+  function copyButton(ref) {
+    const b = el('button');
+    b.type = 'button';
+    b.title = `Copy ${ref}`;
+    b.setAttribute('aria-label', b.title);
+    b.innerHTML = ICONS.Copy;
+    b.addEventListener('click', () => copyText(ref).then(() => {
+      b.innerHTML = ICONS.Copied;
+      b.title = `Copied ${ref}`;
+    }, () => { b.title = `Could not copy ${ref}`; }));
+    return b;
+  }
+
+  function placeLinks(td, x) {
+    const view = td.closest('.body').getBoundingClientRect();
+    const headRow = td.closest('table').tHead.getBoundingClientRect();
+    const line = td.getBoundingClientRect();
+    const w = lnk.offsetWidth, h = lnk.offsetHeight;
+    anchorX = x;
+    lnk.style.left = clamp(x - 10, view.left + 2, view.right - w - 2) + 'px';
+    // Overlapping the line's top a little, so there is no gap to cross; below
+    // the line when the sticky column headings leave no room above.
+    const above = line.top + 3 - h;
+    lnk.style.top = (above >= headRow.bottom ? above : line.bottom - 3) + 'px';
+  }
+  function showLinks(td, x) {
+    clearTimeout(linkTimer);
+    const {side, file} = td.dataset;
+    const cells = [...td.parentElement.querySelectorAll(`td[data-side="${side}"]`)];
+    if (!lnk.hidden && lit[0] === cells[0]) return;
+    light(cells);
+    const line = Number(td.dataset.line);
+    lnk.replaceChildren(copyButton(`${file}:${line}`), ...lineLinks(side, file, line).map(({name, href}) => {
+      const a = el('a');
+      a.href = href;
+      a.title = `Open line ${line} in ${name}`;
+      a.setAttribute('aria-label', a.title);
+      if (href.startsWith('https:')) {
+        a.target = '_blank';
+        a.rel = 'noopener';
+      }
+      a.innerHTML = ICONS[name];
+      return a;
+    }));
+    lnk.hidden = false;
+    placeLinks(td, x);
+  }
+  tip.addEventListener('mouseover', e => {
+    if (resizing) return;
+    if (e.target.closest('#lnk')) {
+      clearTimeout(restTimer);
+      return clearTimeout(linkTimer);
+    }
+    const td = e.target.closest('td[data-line]');
+    if (td) showLinks(td, e.clientX);
+    else hideLinksSoon();
+  });
+  tip.addEventListener('mousemove', e => {
+    if (lnk.hidden || resizing || e.target.closest('#lnk')) return;
+    const td = e.target.closest('td[data-line]');
+    if (!td) return;
+    clearTimeout(restTimer);
+    const x = e.clientX;
+    restTimer = setTimeout(() => {
+      if (!lnk.hidden && lit.includes(td) && Math.abs(x - anchorX) > 16) placeLinks(td, x);
+    }, 200);
+  });
+  tip.addEventListener('mouseleave', hideLinksSoon);
+  tip.addEventListener('scroll', hideLinks, true);
+
+  // Hovering or dragging a function fades everything it cannot reach and
+  // everything that cannot reach it, following only the calls shown.
+  // Hovering a package does the same for all of its functions together.
+  function reach(start, step) {
+    let seen = start;
+    let frontier = start;
+    while (frontier.nonempty()) {
+      const next = frontier[step]().not('.hidden, .held');
+      frontier = next.nodes().not(seen);
+      seen = seen.union(next);
+    }
+    return seen;
+  }
+  let hoverId = null, fadeFrame = 0, dragging = false, fading = false;
+  // The function or package under the pointer, while it is shown.
+  function hovered() {
+    const n = hoverId && cy.getElementById(hoverId);
+    return n && n.nonempty() && !n.hasClass('hidden') ? n : null;
+  }
+  function fadeFrom(ele) {
+    const start = ele.data('group') ? ele.children().not('.hidden') : ele;
+    const keep = reach(start, 'outgoers').union(reach(start, 'incomers'));
+    fading = true;
+    cy.batch(() => {
+      cy.elements().removeClass('unreached');
+      cy.elements('[!group]').not(keep).addClass('unreached');
+    });
+  }
+  function clearFade() {
+    cancelAnimationFrame(fadeFrame);
+    fading = false;
+    cy.elements().removeClass('unreached');
+  }
+  // Applied once per frame, so moving from a function onto its package, or
+  // to a neighbour, changes the fade without clearing it in between.
+  function fadeSoon() {
+    cancelAnimationFrame(fadeFrame);
+    fadeFrame = requestAnimationFrame(() => {
+      const h = hovered();
+      if (h) fadeFrom(h); else clearFade();
+    });
+  }
+  // After the visible set or the held calls change, fade again from what is
+  // under the pointer, or stop if it was just hidden.
+  function refreshFade() {
+    if (dragging) return;
+    const h = hovered();
+    if (h) {
+      if (fading) fadeFrom(h);
+    } else {
+      hoverId = null;
+      pane.style.cursor = '';
+      clearFade();
+    }
+  }
+  cy.on('mouseover', 'node', evt => {
+    hoverId = evt.target.id();
+    if (!evt.target.data('group')) pane.style.cursor = 'pointer';
+    if (!dragging) fadeSoon();
+  });
+  cy.on('mouseout', 'node', evt => {
+    if (evt.target.id() !== hoverId) return;
+    hoverId = null;
+    pane.style.cursor = '';
+    if (!dragging) fadeSoon();
+  });
+  // Cytoscape sends no mouseout when the pointer leaves the graph pane.
+  pane.addEventListener('mouseleave', () => {
+    if (dragging || !hoverId) return;
+    hoverId = null;
+    pane.style.cursor = '';
+    fadeSoon();
+  });
+  // Dragging a package drags its functions too; the fade is the package's.
+  cy.on('drag', 'node', evt => {
+    if (dragging) return;
+    dragging = true;
+    cancelAnimationFrame(fadeFrame);
+    fadeFrom(hovered() || evt.target);
+  });
+  cy.on('free', 'node', () => {
+    if (!dragging) return;
+    dragging = false;
+    const h = hovered();
+    if (h) fadeFrom(h); else clearFade();
+  });
+
+  // Dragged functions' calls are bent to fit a frame later, when every
+  // function in the drag has moved.
+  const moved = new Set();
+  let movedFrame = 0;
+  cy.on('position', functions, evt => {
+    moved.add(evt.target);
+    if (movedFrame) return;
+    movedFrame = requestAnimationFrame(() => {
+      movedFrame = 0;
+      const calls = new Set();
+      for (const n of moved) n.connectedEdges().forEach(e => calls.add(e));
+      moved.clear();
+      cy.batch(() => {
+        for (const e of calls) {
+          const r = routes.get(e.id());
+          if (r) e.data('route', reroute(e, r));
+        }
+      });
+    });
+  });
+
+  // Selection: Shift-drag a rectangle over functions, or Shift-click a
+  // function or package, to add it or take it out. Cytoscape never sees
+  // these presses, so it neither pans nor drags.
+  function picked() { return cy.nodes('.picked'); }
+  function pick(nodes, on) {
+    nodes.toggleClass('picked', on);
+    updatePicked();
+  }
+  function updatePicked() {
+    const p = picked();
+    $('picked').hidden = p.empty();
+    if (p.empty()) return;
+    $('picked-count').textContent = `${plural(p.length, 'function')} selected`;
+    $('picked-toggle').textContent = p.every(n => n.data('done')) ? 'Uncheck' : 'Check off';
+  }
+  function togglePicked() {
+    const p = picked();
+    setDone(p, !p.every(n => n.data('done')));
+  }
+  $('picked-toggle').addEventListener('click', togglePicked);
+  $('picked-clear').addEventListener('click', () => pick(picked(), false));
+
+  const band = $('band');
+  const onScreen = n => n.renderedBoundingBox({includeLabels: false, includeOverlays: false, includeUnderlays: false});
+  let banding = null;
+  $('stage').addEventListener('mousedown', e => {
+    if (!e.shiftKey || e.button !== 0 || !pane.contains(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (typing()) document.activeElement.blur();
+    const box = pane.getBoundingClientRect();
+    banding = {box, x: e.clientX - box.left, y: e.clientY - box.top, rect: null};
+  }, true);
+  addEventListener('mousemove', e => {
+    const b = banding;
+    if (!b) return;
+    const x = e.clientX - b.box.left, y = e.clientY - b.box.top;
+    if (!b.rect && Math.hypot(x - b.x, y - b.y) < 4) return; // still a click
+    b.rect = {x1: Math.min(x, b.x), y1: Math.min(y, b.y), x2: Math.max(x, b.x), y2: Math.max(y, b.y)};
+    Object.assign(band.style, {left: b.rect.x1 + 'px', top: b.rect.y1 + 'px',
+      width: b.rect.x2 - b.rect.x1 + 'px', height: b.rect.y2 - b.rect.y1 + 'px'});
+    band.hidden = false;
+  });
+  addEventListener('mouseup', () => {
+    const b = banding;
+    if (!b) return;
+    banding = null;
+    band.hidden = true;
+    const fns = cy.nodes(functions).not('.hidden');
+    if (b.rect) {
+      const r = b.rect;
+      pick(fns.filter(n => {
+        const bb = onScreen(n);
+        return bb.x1 < r.x2 && bb.x2 > r.x1 && bb.y1 < r.y2 && bb.y2 > r.y1;
+      }), true);
+      return;
+    }
+    const under = n => {
+      const bb = onScreen(n);
+      return b.x >= bb.x1 && b.x <= bb.x2 && b.y >= bb.y1 && b.y <= bb.y2;
+    };
+    const fn = fns.filter(under)[0];
+    const g = fn ? null : cy.nodes('[?group]').not('.hidden').filter(under)[0];
+    const these = fn || (g && g.children().not('.hidden'));
+    if (these) pick(these, !these.every(n => n.hasClass('picked')));
+  });
+
+  // Holding Shift hides new calls, and Cmd/Ctrl+Shift removed ones; the fade
+  // while hovering follows the calls that are left.
+  let held = null;
+  function hold(kind) {
+    if (kind === held) return;
+    held = kind;
+    cy.batch(() => {
+      cy.edges('.held').removeClass('held');
+      if (kind) cy.edges(`[kind="${kind}"]`).addClass('held');
+    });
+    refreshFade();
+  }
+  const holdKeys = e => hold(typing() || usage.open || !e.shiftKey ? null
+    : e.metaKey || e.ctrlKey ? 'removed' : 'added');
+  document.addEventListener('keydown', holdKeys);
+  document.addEventListener('keyup', holdKeys);
+  addEventListener('blur', () => hold(null));
+
+  applyFilters();
 }
 }
 </script>

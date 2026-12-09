@@ -33,9 +33,18 @@ string label(Function f) {
 
 string fid(Function f) { result = grp(f) + "." + label(f) }
 
+/**
+ * Declared functions, and interface methods at their line in the interface.
+ * Interface methods are often the public API that changed code is reached
+ * from, as Java's abstract methods are.
+ */
 query predicate functions(string id, string g, string l, string file, int startLine, int endLine) {
-  exists(FuncDecl d, Function f |
-    f.getFuncDecl() = d and
+  exists(AstNode d, Function f |
+    (
+      f.getFuncDecl() = d
+      or
+      f.(Method).isInterfaceMethod() and d.(MethodSpec).getNameExpr() = f.getDeclaration()
+    ) and
     id = fid(f) and
     g = grp(f) and
     l = label(f) and
@@ -71,3 +80,65 @@ query predicate edges(
 
 /** Every extracted source file, so the driver can detect partial extraction. */
 query predicate files(string path) { path = any(GoFile f).getRelativePath() }
+
+bindingset[name]
+predicate isExported(string name) { name.regexpMatch("\\p{Lu}.*") }
+
+/** Not under an `internal` directory, so importable by other modules. */
+bindingset[path]
+predicate importable(string path) { not path.regexpMatch("(.*/)?internal(/.*)?") }
+
+/**
+ * Types that other modules can name: exported types of importable packages,
+ * and types an importable package re-exports as `type Name = internal.Type`.
+ */
+predicate exposedType(DefinedType t) {
+  isExported(t.getName()) and importable(t.getPackage().getPath())
+  or
+  exists(AliasSpec a |
+    isExported(a.getName()) and
+    importable(a.getFile().getRelativePath()) and
+    a.getRhsType() = t
+  )
+}
+
+/**
+ * Functions other modules can call: exported functions of importable
+ * packages, exported methods of exposed types (interface methods included),
+ * and functions re-exported as `var Name = internal.Func`.
+ */
+query predicate public(string id) {
+  exists(Function f | id = fid(f) |
+    isExported(f.getName()) and
+    (
+      not f instanceof Method and importable(f.getPackage().getPath())
+      or
+      exposedType(f.(Method).getReceiverBaseType())
+    )
+    or
+    exists(ValueSpec v |
+      isExported(v.getAName()) and
+      importable(v.getFile().getRelativePath()) and
+      v.getAnInit() = f.getAReference()
+    )
+  )
+}
+
+/**
+ * `implId` implements the interface method `superId`, so a call to the
+ * interface method may run it. Only interfaces declared in the source are
+ * kept: implementations of `error` or `fmt.Stringer` would tie every
+ * `err.Error()` call to every error type.
+ */
+query predicate overrides(string implId, string superId, string superGrp, string superLabel) {
+  exists(Method impl, Method iface |
+    iface.isInterfaceMethod() and
+    exists(iface.getDeclaration().getFile().getRelativePath()) and
+    impl.implements(iface) and
+    exists(impl.getFuncDecl()) and
+    implId = fid(impl) and
+    superId = fid(iface) and
+    superGrp = grp(iface) and
+    superLabel = label(iface)
+  )
+}
