@@ -17,4 +17,4 @@ cgdiff = "cgdiff.__main__:main"
 include = ["cgdiff*"]
 
 [tool.setuptools.package-data]
-cgdiff = ["viewer.html", "queries/*/callgraph.ql", "queries/*/qlpack.yml"]
+cgdiff = ["viewer.html", "walkthrough.md", "queries/*/callgraph.ql", "queries/*/qlpack.yml"]

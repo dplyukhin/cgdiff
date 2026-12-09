@@ -37,6 +37,12 @@ function to see its diff. The `?` at the top right lists the shortcuts that
 aren't obvious: type anywhere to search, hold Shift to hide added calls, and so
 on.
 
+To have an agent explain the change, point it at the output directory and ask
+for a walkthrough. The directory's `AGENTS.md` tells it how: it fills in
+`walkthrough.js` with pages of Markdown, each naming the functions to center
+the graph on. Reload the viewer, and a map icon in the activity bar opens the
+pages, with Prev and Next buttons.
+
 - `--pr URL` compares the pull request's head with its merge base, as
   GitHub's diff does. It reads the commits from `--repo`, or the current
   directory, or else fetches just those two commits into the cache. Line links
@@ -50,9 +56,10 @@ on.
   (TypeScript) to about two minutes (Rust).
 - Output goes to a directory under the system's temporary directory, named
   after the repository and pull request (set it with `--out`): `viewer.html`,
-  and `diff.json`, the data it draws. `viewer.html` embeds the absolute paths
-  of the cache and the checkout, for links that open lines in Zed, so check it
-  before sharing.
+  `diff.json` (the data it draws), and `AGENTS.md` and `walkthrough.js` for a
+  walkthrough. A walkthrough is kept when cgdiff runs again for the same
+  commits. `viewer.html` embeds the absolute paths of the cache and the
+  checkout, for links that open lines in Zed, so check it before sharing.
 - Run cgdiff's own tests with `python3 -m unittest`.
 
 ## How it works
@@ -105,7 +112,7 @@ ship in the bundle.
 | Go modules (module proxy) | Only for modules missing from the module cache | Nothing on a machine that has built the repository. Go may also download a newer toolchain if `go.mod` asks for one. |
 | Pull request (GitHub API) | Each run with `--pr` | With a URL, two requests for the title and commits; with a number, one for the title unless `--title` is set. They go through the `gh` CLI if it is signed in, otherwise to the REST API without credentials. |
 | Pull request commits (GitHub) | A `--pr` URL whose commits aren't local or cached | The two commits, without history, into `<cache>/repos` |
-| Viewer scripts (cdn.jsdelivr.net) | Each time `viewer.html` is opened | Cytoscape, ELK and highlight.js at pinned versions, about 510 KB compressed, cached by the browser |
+| Viewer scripts (cdn.jsdelivr.net) | Each time `viewer.html` is opened | Cytoscape, ELK and highlight.js at pinned versions, about 510 KB compressed, cached by the browser. With a walkthrough, also marked and DOMPurify, about 17 KB, to render its Markdown. |
 
 ## Limitations
 

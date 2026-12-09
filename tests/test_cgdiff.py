@@ -9,7 +9,7 @@ from pathlib import Path
 import dataclasses
 import hashlib
 
-from cgdiff import links, pullrequest, render, sources
+from cgdiff import links, pullrequest, render, sources, walkthrough
 from cgdiff.__main__ import parse_args
 from cgdiff.extract import ExtractionError, build_database, check_coverage, excluder, load
 from cgdiff.graphdiff import add_public_chains, changed_lines, diff, parse_hunks, slice_view
@@ -498,6 +498,28 @@ class PullRequestTest(unittest.TestCase):
             self.assertEqual(pullrequest.checkout(pr, repo, Path(d) / "cache", print), repo)
             with self.assertRaisesRegex(pullrequest.PullRequestError, "lacks commit"):
                 pullrequest.checkout(dataclasses.replace(pr, head="f" * 40), repo, Path(d) / "cache", print)
+
+
+
+class WalkthroughTest(unittest.TestCase):
+    def test_kept_for_the_same_commits_and_moved_aside_for_others(self):
+        with tempfile.TemporaryDirectory() as d:
+            out, logged = Path(d), []
+            walk = out / "walkthrough.js"
+            walkthrough.prepare(out, None, ("b", "h1"), logged.append)
+            self.assertEqual(walk.read_text(), walkthrough.STUB)
+            self.assertIn("CGDIFF_WALKTHROUGH", (out / "AGENTS.md").read_text())
+
+            (out / "diff.json").write_text(json.dumps({"meta": {"base": "b", "head": "h1"}}))
+            self.assertEqual(walkthrough.commits(out), ("b", "h1"))
+            walk.write_text("CGDIFF_WALKTHROUGH = [];")
+            walkthrough.prepare(out, ("b", "h1"), ("b", "h1"), logged.append)
+            self.assertEqual(walk.read_text(), "CGDIFF_WALKTHROUGH = [];")
+
+            walkthrough.prepare(out, ("b", "h1"), ("b", "h2"), logged.append)
+            self.assertEqual(walk.read_text(), walkthrough.STUB)
+            self.assertEqual((out / "walkthrough-h1.js").read_text(), "CGDIFF_WALKTHROUGH = [];")
+            self.assertEqual(len(logged), 1)
 
 
 if __name__ == "__main__":

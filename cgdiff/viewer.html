@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cgdiff</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#9198a1);--rule:light-dark(#d1d9e0,#3d444d);--panel:light-dark(#f6f8fa,#151b23);--bar:light-dark(#eef1f4,#010409);--group:light-dark(#f6f8fa,#1b222c);--edge:light-dark(#8c959f,#6e7681);--hover:light-dark(#eaeef2,#262c36);--hit:#0969da;--line:light-dark(rgb(9 105 218 / .10),rgb(56 139 253 / .20));--del:light-dark(#ffebe9,rgb(248 81 73 / .18));--add:light-dark(#dafbe1,rgb(46 160 67 / .18));--delw:light-dark(#ffcecb,rgb(248 81 73 / .42));--addw:light-dark(#aceebb,rgb(46 160 67 / .42));--none:light-dark(#eef1f4,#1b2028);
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#9198a1);--rule:light-dark(#d1d9e0,#3d444d);--panel:light-dark(#f6f8fa,#151b23);--bar:light-dark(#eef1f4,#010409);--group:light-dark(#f6f8fa,#1b222c);--edge:light-dark(#8c959f,#6e7681);--hover:light-dark(#eaeef2,#262c36);--hit:#0969da;--walk:light-dark(#8250df,#a371f7);--line:light-dark(rgb(9 105 218 / .10),rgb(56 139 253 / .20));--del:light-dark(#ffebe9,rgb(248 81 73 / .18));--add:light-dark(#dafbe1,rgb(46 160 67 / .18));--delw:light-dark(#ffcecb,rgb(248 81 73 / .42));--addw:light-dark(#aceebb,rgb(46 160 67 / .42));--none:light-dark(#eef1f4,#1b2028);
   /* Syntax colours, after GitHub's light and dark themes. */
   --tk-keyword:light-dark(#cf222e,#ff7b72);--tk-string:light-dark(#0a3069,#a5d6ff);--tk-comment:light-dark(#59636e,#8b949e);--tk-number:light-dark(#0550ae,#79c0ff);--tk-func:light-dark(#8250df,#d2a8ff);--tk-type:light-dark(#953800,#ffa657)}
 *{box-sizing:border-box}
@@ -31,12 +31,39 @@ main{flex:1;min-height:0;display:flex}
 #activity button:hover,#activity button.on{color:var(--ink)}
 #activity button.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;background:var(--ink)}
 #activity svg{width:24px;height:24px}
+#activity button[hidden]{display:none}
 #side{width:min(280px,40vw);min-width:160px;max-width:70vw;flex:none;overflow:auto;border-right:1px solid var(--rule);background:var(--panel);font-size:13px;padding-bottom:16px}
 /* Straddles the side bar's border; the graph pane draws over it otherwise. */
 #side-grip{flex:none;width:7px;margin:0 -4px 0 -3px;position:relative;z-index:3;cursor:col-resize;touch-action:none}
 #side-grip:hover,#side-grip.active,#side-grip:focus-visible{background:var(--rule);outline:none}
 #side-grip[hidden]{display:none}
 #settings{margin-top:10px;border-top:1px solid var(--rule)}
+/* Walkthrough pages: Markdown that an agent wrote, with Prev and Next below. */
+#walk-body{padding:2px 14px 4px;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
+#walk-body.plain{white-space:pre-wrap}
+#walk-body>:first-child{margin-top:4px}
+#walk-body h1,#walk-body h2,#walk-body h3,#walk-body h4{margin:14px 0 6px;font-size:14px;line-height:1.3}
+#walk-body h1{font-size:17px}
+#walk-body h2{font-size:15px}
+#walk-body p,#walk-body ul,#walk-body ol,#walk-body pre,#walk-body blockquote,#walk-body table{margin:6px 0}
+#walk-body ul,#walk-body ol{padding-left:20px}
+#walk-body a{color:var(--hit)}
+#walk-body code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--hover);border-radius:4px;padding:1px 4px}
+#walk-body pre{padding:8px 10px;overflow:auto;background:var(--bg);border:1px solid var(--rule);border-radius:6px}
+#walk-body pre code{padding:0;background:none}
+#walk-body blockquote{padding-left:10px;border-left:3px solid var(--rule);color:var(--mute)}
+#walk-body table{border-collapse:collapse}
+#walk-body th,#walk-body td{padding:3px 6px;border:1px solid var(--rule)}
+#walk-body img{max-width:100%}
+#walk-body .error{color:light-dark(#c92a2a,#ff7b72)}
+#walk-note{margin:6px 14px 0;color:var(--mute);font-size:12px}
+#walk-note div+div{margin-top:4px}
+#walk-note button,#walk-nav button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:3px 10px}
+#walk-note button{margin-left:4px;padding:1px 8px}
+#walk-nav button:disabled{color:var(--mute);cursor:default}
+#walk-nav{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 14px;border-top:1px solid var(--rule);background:var(--panel)}
+#walk-nav[hidden]{display:none}
+#walk-pos{flex:1;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
 .panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 12px 6px}
 .gl{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 #progress{color:var(--mute);font-size:12px}
@@ -134,8 +161,12 @@ kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-botto
     <button type="button" id="toggle-side" title="Explorer and view settings" aria-label="Explorer and view settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2.75H9.25a1.5 1.5 0 0 0-1.5 1.5v12.5a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M14.5 2.75V8.5h5.75"/><path d="M4.75 6.75v13a1.5 1.5 0 0 0 1.5 1.5h9.5"/></svg>
     </button>
+    <button type="button" id="toggle-walk" title="Walkthrough" aria-label="Walkthrough" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.25 3.75 6v13.75L9 18l6 2.25 5.25-1.75V4.75L15 6.5z"/><path d="M9 4.25V18M15 6.5v13.75"/></svg>
+    </button>
   </nav>
   <aside id="side">
+    <div id="explore">
     <section aria-label="Explorer">
       <div class="panel-head"><span class="gl">Explorer</span><span id="progress"></span></div>
       <div id="tree"></div>
@@ -182,6 +213,17 @@ kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-botto
         <span class="key"><i class="sw pub"></i>public API</span>
       </div>
     </section>
+    </div>
+    <section id="walk" aria-label="Walkthrough" hidden>
+      <div class="panel-head"><span class="gl">Walkthrough</span></div>
+      <div id="walk-body"></div>
+      <div id="walk-note" hidden></div>
+      <div id="walk-nav">
+        <button type="button" id="walk-prev">Prev</button>
+        <span id="walk-pos" aria-live="polite"></span>
+        <button type="button" id="walk-next">Next</button>
+      </div>
+    </section>
   </aside>
   <div id="side-grip" role="separator" aria-orientation="vertical" aria-controls="side" aria-label="Resize the side bar" tabindex="0" title="Drag to resize; double-click to reset"></div>
   <div id="stage">
@@ -207,6 +249,8 @@ kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-botto
     <dd>The wheel zooms and <kbd>Ctrl</kbd>+wheel pans. In trackpad mode (under View), scrolling pans and pinching zooms.</dd>
     <dt>Source cards</dt>
     <dd>Drag a card's left or right side to resize it; double-click the side to reset.</dd>
+    <dt>Walkthrough</dt>
+    <dd>An agent can write a tour of this change to <code>walkthrough.js</code>, next to this page; <code>AGENTS.md</code> there says how. Reload the page, and the map icon in the activity bar opens it.</dd>
   </dl>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.35.0/dist/cytoscape.min.js"></script>
@@ -479,6 +523,9 @@ function start() {
       {selector: 'edge[kind="dispatch"]', style: {'line-style': 'dotted', 'target-arrow-fill': 'hollow'}},
       {selector: '.hit', style: {'border-width': 3, 'border-color': css('--hit')}},
       // A halo behind each selected function.
+      {selector: 'node.walked', style: {
+        'underlay-color': css('--walk'), 'underlay-opacity': 0.3, 'underlay-padding': 9,
+        'underlay-shape': 'round-rectangle'}},
       {selector: '.picked', style: {
         'underlay-color': css('--hit'), 'underlay-opacity': 0.35, 'underlay-padding': 6,
         'underlay-shape': 'round-rectangle'}},
@@ -529,17 +576,29 @@ function start() {
   const functions = 'node[!group]';
   const visible = () => cy.elements().not('.hidden');
 
-  // The activity bar's one icon shows and hides the side bar, giving its
-  // room to the graph.
-  const toggleSide = $('toggle-side');
-  function showSide(on) {
-    $('side').hidden = !on;
-    $('side-grip').hidden = !on;
-    toggleSide.classList.toggle('on', on);
-    toggleSide.setAttribute('aria-pressed', String(on));
+  // The activity bar picks what the side bar shows: the explorer and view
+  // settings, or the walkthrough when there is one. Choosing the open one
+  // again hides the side bar, giving its room to the graph.
+  const side = $('side');
+  const panels = {explore: $('toggle-side'), walk: $('toggle-walk')};
+  let panel = 'explore';
+  let onPanel = () => {};
+  function showPanel(name) {
+    side.hidden = !name;
+    $('side-grip').hidden = !name;
+    if (name) panel = name;
+    $('explore').hidden = panel !== 'explore';
+    $('walk').hidden = panel !== 'walk';
+    for (const [key, button] of Object.entries(panels)) {
+      button.classList.toggle('on', key === name);
+      button.setAttribute('aria-pressed', String(key === name));
+    }
+    onPanel();
   }
-  toggleSide.addEventListener('click', () => showSide($('side').hidden));
-  showSide(true);
+  const togglePanel = name => showPanel(!side.hidden && panel === name ? null : name);
+  panels.explore.addEventListener('click', () => togglePanel('explore'));
+  panels.walk.addEventListener('click', () => togglePanel('walk'));
+  showPanel('explore');
   // The graph pane changes size with the side bar, not only with the window.
   new ResizeObserver(() => cy.resize()).observe(pane);
 
@@ -589,7 +648,9 @@ function start() {
     renderFiles();
     refreshFade();
     if (shownId && cy.getElementById(shownId).hasClass('hidden')) hideCard();
+    onVisibility();
   }
+  let onVisibility = () => {};
 
   // ELK places the visible functions and routes each call around them in
   // horizontal and vertical runs. Each route is kept as ELK drew it, with
@@ -598,6 +659,7 @@ function start() {
   const elk = new ELK();
   const routes = new Map();
   let layoutRun = 0;
+  let afterLayout = null; // run once, when the next layout is done
   async function organize() {
     const run = ++layoutRun;
     const nodes = visible().nodes(functions);
@@ -654,6 +716,9 @@ function start() {
       }
     });
     cy.fit(visible(), 30);
+    const after = afterLayout;
+    afterLayout = null;
+    if (after) after();
   }
 
   // A route as Cytoscape's segments style takes it: the ends as offsets from
@@ -1607,6 +1672,156 @@ function start() {
   document.addEventListener('keydown', holdKeys);
   document.addEventListener('keyup', holdKeys);
   addEventListener('blur', () => hold(null));
+
+  // Walkthrough: pages that an agent wrote to walkthrough.js, next to this
+  // page (AGENTS.md there says how), each Markdown and the functions,
+  // packages or files to center the graph on. A page opened from disk cannot
+  // read other files, but it can load a script.
+  const WALK_KEY = `cgdiff.walk.${DATA.meta.base}..${DATA.meta.head}`;
+  const MARKDOWN = ['https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js',
+                    'https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js'];
+  const walkBody = $('walk-body'), walkNote = $('walk-note');
+  let pages = null, pageAt = 0, walkError = null;
+  const walkOpen = () => !side.hidden && panel === 'walk';
+  const loadScript = src => new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('could not load ' + src));
+    document.head.append(s);
+  });
+  function checkPages(value) {
+    if (value === undefined) return 'it sets no CGDIFF_WALKTHROUGH; check it for a syntax error in the console.';
+    if (!Array.isArray(value)) return 'CGDIFF_WALKTHROUGH should be an array of pages.';
+    if (!value.length) return 'CGDIFF_WALKTHROUGH has no pages.';
+    for (const [i, p] of value.entries()) {
+      if (!p || typeof p.text !== 'string') return `page ${i + 1} has no "text" string.`;
+      if (p.focus != null && !(Array.isArray(p.focus) && p.focus.every(f => typeof f === 'string')))
+        return `page ${i + 1}'s "focus" should be an array of strings.`;
+    }
+    return null;
+  }
+
+  // A focus item names a function by id, or a package or a file, which
+  // stand for the functions in them.
+  function walkTargets() {
+    const all = cy.collection(), unknown = [];
+    for (const item of pages[pageAt].focus || []) {
+      const n = cy.getElementById(item);
+      const found = n.nonempty() && !n.data('group') ? n
+        : cy.nodes(functions).filter(m => m.data('grp') === item || m.data('file') === item);
+      if (found.nonempty()) all.merge(found); else unknown.push(item);
+    }
+    return {all, unknown};
+  }
+  // The view setting that hides a function, as [its label, its checkbox].
+  function hiddenBy(n) {
+    if (n.data('chain') && !shown.chain) return ['up to public API', $('chain')];
+    if (n.data('test') && !shown.tests) return ['tests', $('tests')];
+    if (!n.data('in_repo') && !shown.external) return ['external', $('external')];
+    const status = n.data('status');
+    if (!shown[status]) return [STATUS[status].text, document.querySelector(`[data-status="${status}"]`)];
+    if (n.data('done') && !shown.done) return ['checked off', $('show-done')];
+    return null;
+  }
+  // Outlines the page's functions, and says which it cannot show. Returns
+  // those shown.
+  function markTargets() {
+    const {all, unknown} = walkTargets();
+    cy.batch(() => {
+      cy.nodes('.walked').removeClass('walked');
+      all.addClass('walked');
+    });
+    const hidden = all.filter('.hidden');
+    const settings = new Map();
+    hidden.forEach(n => { const by = hiddenBy(n); if (by) settings.set(by[0], by[1]); });
+    const lines = [];
+    if (settings.size) {
+      const line = el('div', `${plural(hidden.length, 'function')} hidden by the view settings: ${[...settings.keys()].join(', ')}.`);
+      const show = el('button', 'Show');
+      show.type = 'button';
+      show.addEventListener('click', () => {
+        afterLayout = () => { if (walkOpen()) focusPage(); };
+        for (const box of settings.values()) {
+          box.checked = true;
+          box.dispatchEvent(new Event('change'));
+        }
+      });
+      line.append(show);
+      lines.push(line);
+    } else if (hidden.nonempty()) {
+      lines.push(el('div', `${plural(hidden.length, 'function')} not connected to a change with these settings.`));
+    }
+    if (unknown.length) lines.push(el('div', 'Not in this graph: ' + unknown.join(', ')));
+    walkNote.replaceChildren(...lines);
+    walkNote.hidden = !lines.length;
+    return all.not('.hidden');
+  }
+  // Centers the page's functions, closer in than Center would for one or two.
+  function focusPage() {
+    if (!tip.hidden) hideCard();
+    const v = markTargets();
+    if (v.empty()) return;
+    const bb = v.boundingBox(), pad = 60, w = cy.width(), h = cy.height();
+    const zoom = clamp(Math.min(1.2, (w - 2 * pad) / bb.w, (h - 2 * pad) / bb.h), cy.minZoom(), cy.maxZoom());
+    cy.stop();
+    cy.animate({zoom, pan: {x: w / 2 - zoom * (bb.x1 + bb.w / 2), y: h / 2 - zoom * (bb.y1 + bb.h / 2)},
+                duration: 300});
+  }
+  function renderPage(refocus) {
+    if (walkError) {
+      walkBody.replaceChildren(el('p', 'walkthrough.js: ' + walkError, 'error'));
+      $('walk-nav').hidden = true;
+      return;
+    }
+    const text = pages[pageAt].text;
+    const markdown = typeof marked !== 'undefined' && typeof DOMPurify !== 'undefined';
+    if (markdown) walkBody.innerHTML = DOMPurify.sanitize(marked.parse(text));
+    else walkBody.textContent = text;
+    walkBody.classList.toggle('plain', !markdown);
+    walkBody.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+    if (typeof hljs !== 'undefined') {
+      walkBody.querySelectorAll('pre code[class*="language-"]').forEach(code => {
+        const lang = code.className.match(/language-([\w+#-]+)/)[1];
+        if (hljs.getLanguage(lang)) hljs.highlightElement(code);
+      });
+    }
+    $('walk-prev').disabled = pageAt === 0;
+    $('walk-next').disabled = pageAt === pages.length - 1;
+    $('walk-pos').textContent = `${pageAt + 1}/${pages.length}`;
+    if (refocus) {
+      side.scrollTop = 0;
+      focusPage();
+    } else {
+      markTargets();
+    }
+  }
+  function turn(by) {
+    pageAt = clamp(pageAt + by, 0, pages.length - 1);
+    store.set(WALK_KEY, String(pageAt));
+    renderPage(true);
+  }
+  $('walk-prev').addEventListener('click', () => turn(-1));
+  $('walk-next').addEventListener('click', () => turn(1));
+  onPanel = () => {
+    if (!pages) return;
+    if (walkOpen()) renderPage(true);
+    else cy.nodes('.walked').removeClass('walked');
+  };
+  onVisibility = () => { if (pages && !walkError && walkOpen()) markTargets(); };
+  loadScript('walkthrough.js').then(() => {
+    const value = typeof CGDIFF_WALKTHROUGH === 'undefined' ? undefined : CGDIFF_WALKTHROUGH;
+    if (value === null) return; // the stub that cgdiff writes
+    walkError = checkPages(value);
+    pages = walkError ? [] : value;
+    const saved = Number(store.get(WALK_KEY));
+    pageAt = Number.isInteger(saved) && saved >= 0 && saved < pages.length ? saved : 0;
+    panels.walk.hidden = false;
+    if (!walkError) {
+      // Until the Markdown renderer loads, or if it cannot, pages show as text.
+      Promise.all(MARKDOWN.map(loadScript)).then(() => { if (walkOpen()) renderPage(false); }, () => {});
+    }
+  }, () => {});
 
   applyFilters();
 }

@@ -10,7 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import links, pullrequest, render, sources
+from . import links, pullrequest, render, sources, walkthrough
 from .extract import ExtractionError, excluder, extract, log, resolve, snapshot_dir
 from .graphdiff import add_public_chains, changed_lines, diff, slice_view
 from .languages import LANGUAGES
@@ -128,14 +128,17 @@ def main(argv=None) -> None:
     out = a.out or Path(tempfile.gettempdir()) / "cgdiff" / (
         f"{name}-{pr}" if pr else f"{name}-{base_sha[:7]}-{head_sha[:7]}")
     out.mkdir(parents=True, exist_ok=True)
+    previous = walkthrough.commits(out)
     (out / "diff.json").write_text(json.dumps(data, indent=1))
     (out / "viewer.html").write_text(render.viewer_html(data))
+    walkthrough.prepare(out, previous, (base_sha, head_sha), log)
 
     s = meta["stats"]
     log(f"{s['added']} added, {s['removed']} removed, {s['modified']} modified functions "
         f"({s['signature_changes']} signature changes); {s['added_edges']} added and "
         f"{s['removed_edges']} removed calls; reachable from {len(reached)} public functions")
     log(f"open {out / 'viewer.html'}")
+    log(f"for a walkthrough, point an agent at {out / 'AGENTS.md'}")
 
 
 if __name__ == "__main__":
