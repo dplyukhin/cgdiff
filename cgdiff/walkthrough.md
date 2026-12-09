@@ -3,16 +3,16 @@
 `viewer.html` draws how a change alters a call graph, from the data in
 `diff.json`. A walkthrough is a series of pages that the viewer shows in its
 side bar, under a map icon in the activity bar on the left. Each page is
-Markdown, and turning to it centers the graph on the functions it is about and
-outlines them.
+Markdown, and turning to it selects the functions it is about and centers the
+graph on them.
 
 To write one, replace `null` in `walkthrough.js`, in this directory, with an
 array of pages, then reload `viewer.html`:
 
 ```js
 CGDIFF_WALKTHROUGH = [
-  {"text": "## What changed\n\nMarkdown ...", "focus": []},
-  {"text": "...", "focus": ["<function id>", "<package>", "<file path>"]}
+  {"text": "## What changed\n\nMarkdown ...", "selection": []},
+  {"text": "...", "selection": ["<function id>", "<package>", "<file path>"]}
 ];
 ```
 
@@ -23,16 +23,17 @@ Each page has:
 
 - `text`: GitHub-flavoured Markdown. Fenced code blocks that name a language
   are highlighted, and links open in a new tab.
-- `focus`: what to center the graph on. Each item is a function's id
-  (`nodes[].id` in `diff.json`), a package (`nodes[].grp`), or a
-  repository-relative file (`nodes[].file`); a package or file stands for its
-  functions. With an empty list, the view stays where it is.
+- `selection`: the functions to select and center the graph on. Each item is
+  a function's id (`nodes[].id` in `diff.json`), a package (`nodes[].grp`), or
+  a repository-relative file (`nodes[].file`); a package or file stands for
+  its functions. With an empty list, the page clears the selection and the
+  view stays where it is.
 
-Under each page, the viewer lists focus items it cannot find, and functions
+Under each page, the viewer lists selection items it cannot find, and functions
 that its view settings hide (tests, checked-off functions, caller chains up to
 the public API), with a button to show them. Before you finish, check that
-`walkthrough.js` parses and that each focus item is an `id`, `grp` or `file`
-in `diff.json`. If you can open the page, turn through every page as well.
+`walkthrough.js` parses and that each selection item is an `id`, `grp` or
+`file` in `diff.json`. If you can open the page, turn through every page as well.
 
 cgdiff keeps `walkthrough.js` when it is run again for the same commits. For
 other commits it moves it aside, to `walkthrough-<old head>.js`.
@@ -43,12 +44,12 @@ Write for a reviewer who knows the repository but not this change, and who
 has the code open beside your pages.
 
 - Open with what the change does and why, and how it is organized, on a page
-  whose focus is the main packages or nothing. The pull request's description
+  that selects the main packages or nothing. The pull request's description
   often says why.
 - Then give each part of the change a page, in an order a reviewer can
   follow: usually from the public API or entry point inward, or along the
-  data's path. Focus each page on the few functions it discusses, and call
-  them by the names the graph draws (`short`).
+  data's path. Have each page select the few functions it discusses, and
+  call them by the names the graph draws (`short`).
 - Explain what behaves differently and what that means for callers, rather
   than restating the diff, which the viewer shows. Point out what deserves a
   careful look: changed public behavior, removed calls, error handling,

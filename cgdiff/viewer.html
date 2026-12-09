@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cgdiff</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#9198a1);--rule:light-dark(#d1d9e0,#3d444d);--panel:light-dark(#f6f8fa,#151b23);--bar:light-dark(#eef1f4,#010409);--group:light-dark(#f6f8fa,#1b222c);--edge:light-dark(#8c959f,#6e7681);--hover:light-dark(#eaeef2,#262c36);--hit:#0969da;--walk:light-dark(#8250df,#a371f7);--line:light-dark(rgb(9 105 218 / .10),rgb(56 139 253 / .20));--del:light-dark(#ffebe9,rgb(248 81 73 / .18));--add:light-dark(#dafbe1,rgb(46 160 67 / .18));--delw:light-dark(#ffcecb,rgb(248 81 73 / .42));--addw:light-dark(#aceebb,rgb(46 160 67 / .42));--none:light-dark(#eef1f4,#1b2028);
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#9198a1);--rule:light-dark(#d1d9e0,#3d444d);--panel:light-dark(#f6f8fa,#151b23);--bar:light-dark(#eef1f4,#010409);--group:light-dark(#f6f8fa,#1b222c);--edge:light-dark(#8c959f,#6e7681);--hover:light-dark(#eaeef2,#262c36);--hit:#0969da;--line:light-dark(rgb(9 105 218 / .10),rgb(56 139 253 / .20));--cur:light-dark(rgb(9 105 218 / .20),rgb(56 139 253 / .36));--del:light-dark(#ffebe9,rgb(248 81 73 / .18));--add:light-dark(#dafbe1,rgb(46 160 67 / .18));--delw:light-dark(#ffcecb,rgb(248 81 73 / .42));--addw:light-dark(#aceebb,rgb(46 160 67 / .42));--none:light-dark(#eef1f4,#1b2028);
   /* Syntax colours, after GitHub's light and dark themes. */
   --tk-keyword:light-dark(#cf222e,#ff7b72);--tk-string:light-dark(#0a3069,#a5d6ff);--tk-comment:light-dark(#59636e,#8b949e);--tk-number:light-dark(#0550ae,#79c0ff);--tk-func:light-dark(#8250df,#d2a8ff);--tk-type:light-dark(#953800,#ffa657)}
 *{box-sizing:border-box}
@@ -21,6 +21,7 @@ h1{flex:1 1 auto;min-width:0;margin:0;font-size:15px;font-weight:600;white-space
 .tools{display:flex;gap:8px;margin-left:auto}
 input[type=search],header button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:4px 8px}
 input[type=search]{width:15em}
+#search-count{align-self:center;color:var(--mute);font-size:12px;white-space:nowrap}
 button{cursor:pointer}
 #help{width:28px;padding:4px 0;border-radius:50%;font-weight:600}
 select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:3px 6px}
@@ -93,15 +94,22 @@ main{flex:1;min-height:0;display:flex}
 #picked button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:3px 10px}
 #picked button.x{border:0;background:none;color:var(--mute);font-size:17px;line-height:1;padding:3px 7px}
 #picked button:hover{background:var(--hover)}
+/* A pending key prefix and what can follow it, or a short message; above
+   a source card, since the card's keys use it too. */
+#status{position:absolute;left:12px;bottom:16px;z-index:11;max-width:calc(100% - 24px);padding:5px 10px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .18);font-size:13px}
+#status kbd{margin-right:2px}
 dialog{max-width:min(600px,92vw);padding:0;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);box-shadow:0 8px 32px rgb(0 0 0 / .3)}
 dialog::backdrop{background:rgb(0 0 0 / .35)}
 dialog .dhead{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 10px 18px;border-bottom:1px solid var(--rule)}
 dialog h2{margin:0;font-size:15px}
 dialog .close{width:28px;height:28px;padding:0;border:0;border-radius:4px;background:none;color:var(--mute);font-size:19px;line-height:1}
 dialog .close:hover{background:var(--hover);color:var(--ink)}
-dialog dl{display:grid;grid-template-columns:max-content 1fr;gap:12px 18px;margin:0;padding:14px 18px 18px;font-size:13px}
-dialog dt{font-weight:600}
+#usage-body{max-height:min(75vh,720px);overflow:auto;padding:4px 18px 18px}
+dialog h3{margin:14px 0 6px;color:var(--mute);font:600 11px system-ui,-apple-system,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+dialog dl{display:grid;grid-template-columns:minmax(max-content,8em) 1fr;gap:6px 18px;margin:0;font-size:13px}
+dialog dt{white-space:nowrap}
 dialog dd{margin:0}
+#usage-body p{margin:0;font-size:13px}
 kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;background:var(--panel);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
 #tip{position:fixed;z-index:10;display:flex;flex-direction:column;max-width:min(560px,94vw);max-height:min(65vh,600px);background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .18);font-size:13px;overflow:hidden}
 #tip.wide{max-width:none}
@@ -138,6 +146,9 @@ kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-botto
 .src .add mark.wd{background:var(--addw)}
 /* The line whose links are showing; layered over the diff colours. */
 .src td.hl{background-image:linear-gradient(var(--line),var(--line))}
+/* The line cursor, moved by the keys. */
+.src td.cur{background-image:linear-gradient(var(--cur),var(--cur))}
+.src td.no.cur{color:var(--hit);font-weight:600;box-shadow:inset 2px 0 var(--hit)}
 .src td.no.hl{color:var(--hit)}
 .hljs-keyword,.hljs-meta .hljs-keyword,.hljs-doctag{color:var(--tk-keyword)}
 .hljs-string,.hljs-regexp,.hljs-char.escape_{color:var(--tk-string)}
@@ -151,10 +162,11 @@ kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-botto
 <header>
   <h1 id="title"><span id="repo"></span><a id="heading">cgdiff</a></h1>
   <div class="tools">
-    <input type="search" id="search" placeholder="Type to search functions" aria-label="Search functions">
-    <button id="center" type="button" title="Fit the visible graph in the window">Center</button>
-    <button id="organize" type="button" title="Lay out the visible graph again, undoing any dragging">Organize</button>
-    <button id="help" type="button" title="Usage" aria-label="Usage" aria-haspopup="dialog">?</button>
+    <input type="search" id="search" placeholder="Search functions (/)" aria-label="Search functions">
+    <span id="search-count" aria-live="polite" hidden></span>
+    <button id="center" type="button" title="Center on the selection, else the cursor, else the whole graph (c)">Center</button>
+    <button id="organize" type="button" title="Lay out the visible graph again, undoing any dragging (o)">Organize</button>
+    <button id="help" type="button" title="Keys and gestures (?)" aria-label="Keys and gestures" aria-haspopup="dialog">?</button>
   </div>
 </header>
 <main>
@@ -229,30 +241,18 @@ kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-botto
   <div id="side-grip" role="separator" aria-orientation="vertical" aria-controls="side" aria-label="Resize the side bar" tabindex="0" title="Drag to resize; double-click to reset"></div>
   <div id="stage">
     <div id="cy"><div id="message" hidden></div><div id="band" hidden></div></div>
+    <div id="status" role="status" aria-live="polite" hidden></div>
     <div id="picked" role="toolbar" aria-label="Selected functions" hidden>
       <span id="picked-count"></span>
       <button type="button" id="picked-toggle"></button>
-      <button type="button" id="picked-clear" class="x" title="Clear the selection (Esc)" aria-label="Clear the selection">×</button>
+      <button type="button" id="picked-clear" class="x" title="Clear the selection" aria-label="Clear the selection">×</button>
     </div>
   </div>
 </main>
 <div id="tip" hidden></div>
 <dialog id="usage" aria-labelledby="usage-title">
-  <div class="dhead"><h2 id="usage-title">Usage</h2><button type="button" class="close" title="Close (Esc)" aria-label="Close">×</button></div>
-  <dl>
-    <dt>Search</dt>
-    <dd>Start typing anywhere to search function names. <kbd>Enter</kbd> zooms to the matches, and <kbd>Esc</kbd> clears the search.</dd>
-    <dt>Hide calls</dt>
-    <dd>Hold <kbd>Shift</kbd> to hide new calls (green), or <kbd class="mod">Ctrl</kbd>&thinsp;<kbd>Shift</kbd> to hide removed calls (red). While you point at a function or package, the fading follows only the calls still shown.</dd>
-    <dt>Select</dt>
-    <dd><kbd>Shift</kbd>-drag a rectangle to select functions, and <kbd>Shift</kbd>-click a function or package to add or remove it. The box on any selected function checks off, or unchecks, the whole selection. <kbd>Esc</kbd> clears it.</dd>
-    <dt>Zoom and pan</dt>
-    <dd>The wheel zooms and <kbd>Ctrl</kbd>+wheel pans. In trackpad mode (under View), scrolling pans and pinching zooms.</dd>
-    <dt>Source cards</dt>
-    <dd>Drag a card's left or right side to resize it; double-click the side to reset.</dd>
-    <dt>Walkthrough</dt>
-    <dd>An agent can write a tour of this change to <code>walkthrough.js</code>, next to this page; <code>AGENTS.md</code> there says how. Reload the page, and the map icon in the activity bar opens it.</dd>
-  </dl>
+  <div class="dhead"><h2 id="usage-title">Keys and gestures</h2><button type="button" class="close" title="Close (Esc)" aria-label="Close">×</button></div>
+  <div id="usage-body"></div>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.35.0/dist/cytoscape.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
@@ -362,14 +362,29 @@ const SIDE_KEY = 'cgdiff.sideWidth';
   });
 }
 
-// Help. Cmd on a Mac, Ctrl elsewhere, works with Shift to hide removed calls.
+// Help. Cmd on a Mac, Ctrl elsewhere.
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-document.querySelectorAll('kbd.mod').forEach(k => { k.textContent = MAC ? '⌘' : 'Ctrl'; });
 const usage = $('usage');
-$('help').addEventListener('click', () => usage.showModal());
+let usageByMouse = false;
+function openUsage(byMouse) {
+  usageByMouse = byMouse;
+  usage.showModal();
+}
+$('help').addEventListener('click', e => openUsage(e.detail > 0));
 usage.querySelector('.close').addEventListener('click', () => usage.close());
 // A click on the backdrop lands on the dialog itself, outside its content.
 usage.addEventListener('click', e => { if (e.target === usage) usage.close(); });
+// Closing gives focus back to the ? button, where Space would open it again.
+usage.addEventListener('close', () => { if (usageByMouse && document.activeElement === $('help')) $('help').blur(); });
+// A click leaves no focus on a button, checkbox or link, so the keys that
+// follow reach the graph. Focus moved there with Tab stays.
+document.addEventListener('click', e => {
+  if (!e.detail) return;
+  setTimeout(() => {
+    const a = document.activeElement;
+    if (a && a.matches('button, input[type=checkbox], a[href], summary') && !a.closest('dialog[open]')) a.blur();
+  });
+});
 
 // Cytoscape needs plain colours, so resolve the theme's light-dark() values.
 const probe = document.body.appendChild(document.createElement('div'));
@@ -524,12 +539,10 @@ function start() {
       {selector: 'edge[kind="dispatch"]', style: {'line-style': 'dotted', 'target-arrow-fill': 'hollow'}},
       {selector: '.hit', style: {'border-width': 3, 'border-color': css('--hit')}},
       // A halo behind each selected function.
-      {selector: 'node.walked', style: {
-        'underlay-color': css('--walk'), 'underlay-opacity': 0.3, 'underlay-padding': 9,
-        'underlay-shape': 'round-rectangle'}},
       {selector: '.picked', style: {
         'underlay-color': css('--hit'), 'underlay-opacity': 0.35, 'underlay-padding': 6,
         'underlay-shape': 'round-rectangle'}},
+      {selector: 'node.cursor', style: {'border-width': 3.5, 'border-color': css('--ink'), 'border-style': 'solid'}},
       {selector: '.faded, .unreached, .offfile', style: {'opacity': 0.15}},
       // Calls of the kind hidden while Shift, or Cmd/Ctrl+Shift, is held.
       {selector: '.held', style: {'display': 'none'}},
@@ -576,6 +589,13 @@ function start() {
 
   const functions = 'node[!group]';
   const visible = () => cy.elements().not('.hidden');
+  // The cursor: the one function the keys act on, drawn with a heavy border.
+  // While anything is selected, it is one of the selection. A source card
+  // shows the cursor's function.
+  let cursorId = null;
+  // Layout order, which j and k follow: column by column, and down each
+  // column. Set by each layout; dragging leaves it.
+  let order = new Map();
 
   // The activity bar picks what the side bar shows: the explorer and view
   // settings, or the walkthrough when there is one. Choosing the open one
@@ -645,10 +665,12 @@ function start() {
       });
       cy.nodes('.picked.hidden').removeClass('picked');
     });
-    updatePicked();
+    const c = cursorNode();
+    if (c && c.hasClass('hidden')) moveOn(c);
+    afterPick();
     renderFiles();
     refreshFade();
-    if (shownId && cy.getElementById(shownId).hasClass('hidden')) hideCard();
+    if (searchBox.value) runSearch();
     onVisibility();
   }
   let onVisibility = () => {};
@@ -664,7 +686,7 @@ function start() {
   async function organize() {
     const run = ++layoutRun;
     const nodes = visible().nodes(functions);
-    if (nodes.empty()) return;
+    if (nodes.empty()) return false;
     const packages = new Map();
     for (const n of nodes) {
       const g = n.parent();
@@ -679,9 +701,9 @@ function start() {
         edges: calls.map(e => ({id: e.id(), sources: [e.source().id()], targets: [e.target().id()]}))});
     } catch (err) {
       console.error('layout failed', err);
-      return;
+      return false;
     }
-    if (run !== layoutRun) return; // a later layout has started
+    if (run !== layoutRun) return false; // a later layout has started
     // ELK places children relative to their package, and an edge's points
     // relative to the package that contains it (the root for most calls).
     const origin = {root: {x: 0, y: 0}};
@@ -716,10 +738,39 @@ function start() {
         edge.data('route', route(edge, r.start, r.bends, r.end));
       }
     });
+    setOrder(nodes);
     cy.fit(visible(), 30);
     const after = afterLayout;
     afterLayout = null;
     if (after) after();
+    return true;
+  }
+
+  // A column is a run of functions whose spans across overlap.
+  function setOrder(nodes) {
+    const spans = nodes.map(n => {
+      const x = n.position('x'), w = n.data('w');
+      return {id: n.id(), x1: x - w / 2, x2: x + w / 2, y: n.position('y')};
+    }).sort((a, b) => a.x1 - b.x1);
+    const columns = [];
+    for (const s of spans) {
+      const last = columns[columns.length - 1];
+      if (last && s.x1 < last.x2) {
+        last.x2 = Math.max(last.x2, s.x2);
+        last.spans.push(s);
+      } else {
+        columns.push({x2: s.x2, spans: [s]});
+      }
+    }
+    order = new Map();
+    for (const c of columns) for (const s of c.spans.sort((a, b) => a.y - b.y)) order.set(s.id, order.size);
+  }
+  // Functions shown since the last layout come last, by position.
+  function compare(a, b) {
+    const i = order.get(a.id()), j = order.get(b.id());
+    if (i != null && j != null) return i - j;
+    if (i != null || j != null) return i != null ? -1 : 1;
+    return a.position('x') - b.position('x') || a.position('y') - b.position('y');
   }
 
   // A route as Cytoscape's segments style takes it: the ends as offsets from
@@ -816,22 +867,28 @@ function start() {
     updateVisibility();
     relayout();
   }
-  document.querySelectorAll('[data-status]').forEach(box => box.addEventListener('change', () => {
-    shown[box.dataset.status] = box.checked;
+  // The view settings' boxes, each with the part of `shown` it sets.
+  const VIEW_IDS = {external: 'external', tests: 'tests', chain: 'chain', 'show-done': 'done'};
+  const viewBoxes = [...document.querySelectorAll('[data-status], [data-kind]'), ...Object.keys(VIEW_IDS).map($)];
+  const setting = box => box.dataset.status ? [shown, box.dataset.status]
+    : box.dataset.kind ? [shown.calls, box.dataset.kind] : [shown, VIEW_IDS[box.id]];
+  function readBox(box) {
+    const [obj, key] = setting(box);
+    obj[key] = box.checked;
     applyFilters();
-  }));
-  document.querySelectorAll('[data-kind]').forEach(box => box.addEventListener('change', () => {
-    shown.calls[box.dataset.kind] = box.checked;
-    applyFilters();
-  }));
-  $('external').addEventListener('change', e => { shown.external = e.target.checked; applyFilters(); });
-  $('tests').addEventListener('change', e => { shown.tests = e.target.checked; applyFilters(); });
-  $('chain').addEventListener('change', e => { shown.chain = e.target.checked; applyFilters(); });
-  $('show-done').addEventListener('change', e => { shown.done = e.target.checked; applyFilters(); });
+  }
+  function syncBoxes() {
+    for (const box of viewBoxes) {
+      const [obj, key] = setting(box);
+      box.checked = obj[key] !== false;
+    }
+  }
+  viewBoxes.forEach(box => box.addEventListener('change', () => act(() => readBox(box))));
 
+  const saveDone = () => store.set(DONE_KEY, JSON.stringify(cy.nodes('[?done]').map(n => n.id())));
   function setDone(nodes, value) {
     nodes.data('done', value);
-    store.set(DONE_KEY, JSON.stringify(cy.nodes('[?done]').map(n => n.id())));
+    saveDone();
     updateVisibility();
   }
 
@@ -891,58 +948,95 @@ function start() {
     pane.parentElement.addEventListener(type, onWheel, {capture: true, passive: false});
   }
 
-  // The container can change size without a window resize (the header
-  // rewrapping, a split pane), so measure it again before fitting.
-  $('center').addEventListener('click', () => {
+  // Centers the functions, no closer in than 1.2, where source is easy to
+  // read. The container can change size without a window resize (the header
+  // rewrapping, a split pane), so measure it again first.
+  function zoomTo(eles, pad = 60) {
+    if (eles.empty()) return;
     cy.resize();
-    cy.animate({fit: {eles: visible(), padding: 30}, duration: 200});
-  });
-  $('organize').addEventListener('click', () => {
+    cy.stop(true, true);
+    const bb = eles.boundingBox(), w = cy.width(), h = cy.height();
+    const zoom = clamp(Math.min(1.2, (w - 2 * pad) / bb.w, (h - 2 * pad) / bb.h), cy.minZoom(), cy.maxZoom());
+    cy.animate({zoom, pan: {x: w / 2 - zoom * (bb.x1 + bb.w / 2), y: h / 2 - zoom * (bb.y1 + bb.h / 2)},
+                duration: 250});
+  }
+  function center() {
+    const p = picked(), c = cursorNode();
+    if (p.nonempty()) zoomTo(p); else if (c) zoomTo(c); else zoomTo(visible(), 30);
+  }
+  // Pans the least distance that shows the node, clear of the pane's edges
+  // and of the toolbar along its bottom.
+  function reveal(node) {
+    cy.stop(true, true);
+    const m = 40, bottom = 64;
+    const bb = node.renderedBoundingBox({includeLabels: false, includeOverlays: false, includeUnderlays: false});
+    const shift = (lo, hi, size, m1, m2) => hi - lo > size - m1 - m2 ? (m1 + size - m2) / 2 - (lo + hi) / 2
+      : lo < m1 ? m1 - lo : hi > size - m2 ? size - m2 - hi : 0;
+    const dx = shift(bb.x1, bb.x2, cy.width(), m, m), dy = shift(bb.y1, bb.y2, cy.height(), m, bottom);
+    if (dx || dy) cy.animate({panBy: {x: dx, y: dy}, duration: 150});
+  }
+  // Organize is a step that undo takes back, restoring any dragging.
+  function organizeStep() {
     cy.resize();
-    organize();
-  });
+    const before = snapLayout();
+    organize().then(done => {
+      const after = done && snapLayout();
+      if (after && !sameLayout(before, after)) record({kind: 'layout', before, after});
+    });
+  }
+  $('center').addEventListener('click', center);
+  $('organize').addEventListener('click', organizeStep);
 
-  // Search highlights matching functions and fades the rest; Enter zooms to them.
-  $('search').addEventListener('input', () => {
-    const q = $('search').value.trim().toLowerCase();
+  // Search highlights matching functions and fades the rest, and says how
+  // many matches the view settings hide. Enter selects those shown.
+  const searchBox = $('search'), searchCount = $('search-count');
+  function runSearch() {
+    const q = searchBox.value.trim().toLowerCase();
+    let hits = cy.collection();
     cy.batch(() => {
       cy.elements().removeClass('hit faded');
       if (!q) return;
-      const hits = cy.nodes(functions).filter(n =>
+      hits = cy.nodes(functions).filter(n =>
         n.data('label').toLowerCase().includes(q) || n.id().toLowerCase().includes(q));
       hits.addClass('hit');
       cy.nodes(functions).not(hits).addClass('faded');
       cy.edges().not(hits.connectedEdges()).addClass('faded');
     });
-  });
-  $('search').addEventListener('keydown', e => {
-    const search = e.target;
+    const hidden = hits.filter('.hidden').length;
+    searchCount.hidden = !q;
+    searchCount.textContent = !q ? '' : hits.empty() ? 'No matches'
+      : `${hits.length - hidden} shown` + (hidden ? `, ${hidden} hidden by the view` : '');
+  }
+  function clearSearch() {
+    searchBox.value = '';
+    runSearch();
+  }
+  searchBox.addEventListener('input', runSearch);
+  // The search box keeps Enter and Escape from the keys of the page.
+  searchBox.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' && e.key !== 'Enter') return;
+    e.preventDefault();
+    e.stopPropagation();
     if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation(); // leave the card and selection alone
-      if (search.value) {
-        search.value = '';
-        search.dispatchEvent(new Event('input'));
-      }
-      search.blur();
+      clearSearch();
+      searchBox.blur();
       return;
     }
     const hits = cy.nodes('.hit').not('.hidden');
-    if (e.key === 'Enter' && hits.nonempty()) cy.animate({fit: {eles: hits, padding: 80}, duration: 250});
+    if (hits.empty()) return;
+    // The matches become the selection, which marks them from here on.
+    clearSearch();
+    searchBox.blur();
+    act(() => {
+      setCursor(null);
+      select(hits);
+    });
+    zoomTo(hits);
   });
-  // Typing a character anywhere but a text field starts a new search. Focus
-  // moves before the key's default action, so the character lands in the
-  // search box, replacing the old query.
   const typing = () => {
     const a = document.activeElement;
-    return !!a && (a.matches('input[type=search], input[type=text], textarea, select') || a.isContentEditable);
+    return !!a && (a.matches('input[type=search], input[type=text], textarea') || a.isContentEditable);
   };
-  document.addEventListener('keydown', e => {
-    if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-    if (typing() || usage.open) return;
-    $('search').focus();
-    $('search').select();
-  });
 
   // Explorer: the files that define a visible function, as a tree with
   // single-child folders merged. Hovering a file or folder fades functions
@@ -976,7 +1070,7 @@ function start() {
     box.checked = done === nodes.length;
     box.indeterminate = done > 0 && done < nodes.length;
     box.setAttribute('aria-label', `Check off the functions in ${path}`);
-    box.addEventListener('change', () => setDone(nodes, box.checked));
+    box.addEventListener('change', () => act(() => setDone(nodes, box.checked)));
     row.append(el('span', kind === 'dir' ? (open ? '▾' : '▸') : '', 'twist'), name,
                el('span', String(nodes.not('.hidden').length), 'n'), box);
     // A folder opens and closes; a file zooms the graph to its functions.
@@ -1356,28 +1450,33 @@ function start() {
   cy.on('viewport resize', follow);
   cy.on('position', functions, evt => { if (evt.target.id() === shownId) follow(); });
 
-  // The box of a selected function checks off, or unchecks, the selection.
-  cy.on('tap', functions, evt => {
+  // A click on a function puts the cursor on it and opens its card, first
+  // clearing a selection it is not in; a click on its card's function closes
+  // the card. The box of a selected function checks off, or unchecks, the
+  // selection.
+  cy.on('tap', functions, evt => act(() => {
     const n = evt.target;
     if (onBox(n, evt.position)) {
       if (n.hasClass('picked')) togglePicked(); else setDone(n, !n.data('done'));
-    } else if (!tip.hidden && shownId === n.id()) hideCard();
-    else openCard(n);
-  });
-  // A click on the background closes the card, or else clears the selection.
-  const dismiss = () => { if (!tip.hidden) hideCard(); else pick(picked(), false); };
+    } else if (!tip.hidden && shownId === n.id()) {
+      hideCard();
+    } else {
+      if (!n.hasClass('picked')) select(cy.collection());
+      setCursor(n);
+      if (tip.hidden) openCard(n);
+    }
+  }));
+  // A click on the background takes one step down the Escape ladder.
   cy.on('tap', evt => {
     const t = evt.target;
     if (!(t === cy || t.isEdge() || t.data('group'))) return;
     const g = groupBoxAt(evt.position);
-    if (g) toggleGroup(g); else dismiss();
+    act(() => { if (g) toggleGroup(g); else escape(); });
   });
   cy.on('mousemove', evt => {
     const h = hovered();
     if (!h || h.data('group')) pane.style.cursor = groupBoxAt(evt.position) ? 'pointer' : '';
   });
-  // The help dialog closes itself on Escape.
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !usage.open) dismiss(); });
 
   // Line links appear just above the pointer on the hovered line, so moving
   // straight up reaches them, and stay while the pointer is on the line or on
@@ -1593,9 +1692,22 @@ function start() {
   // function or package, to add it or take it out. Cytoscape never sees
   // these presses, so it neither pans nor drags.
   function picked() { return cy.nodes('.picked'); }
+  // While anything is selected, the cursor is one of the selection.
+  function afterPick() {
+    const c = cursorNode();
+    if (c && !c.hasClass('picked') && picked().nonempty()) setCursor(null);
+    updatePicked();
+  }
   function pick(nodes, on) {
     nodes.toggleClass('picked', on);
-    updatePicked();
+    afterPick();
+  }
+  function select(nodes) {
+    cy.batch(() => {
+      picked().removeClass('picked');
+      nodes.addClass('picked');
+    });
+    afterPick();
   }
   function updatePicked() {
     const p = picked();
@@ -1608,8 +1720,8 @@ function start() {
     const p = picked();
     setDone(p, !p.every(n => n.data('done')));
   }
-  $('picked-toggle').addEventListener('click', togglePicked);
-  $('picked-clear').addEventListener('click', () => pick(picked(), false));
+  $('picked-toggle').addEventListener('click', () => act(togglePicked));
+  $('picked-clear').addEventListener('click', () => act(() => select(cy.collection())));
 
   const band = $('band');
   const onScreen = n => n.renderedBoundingBox({includeLabels: false, includeOverlays: false, includeUnderlays: false});
@@ -1640,10 +1752,10 @@ function start() {
     const fns = cy.nodes(functions).not('.hidden');
     if (b.rect) {
       const r = b.rect;
-      pick(fns.filter(n => {
+      act(() => pick(fns.filter(n => {
         const bb = onScreen(n);
         return bb.x1 < r.x2 && bb.x2 > r.x1 && bb.y1 < r.y2 && bb.y2 > r.y1;
-      }), true);
+      }), true));
       return;
     }
     const under = n => {
@@ -1653,7 +1765,7 @@ function start() {
     const fn = fns.filter(under)[0];
     const g = fn ? null : cy.nodes('[?group]').not('.hidden').filter(under)[0];
     const these = fn || (g && g.children().not('.hidden'));
-    if (these) pick(these, !these.every(n => n.hasClass('picked')));
+    if (these) act(() => pick(these, !these.every(n => n.hasClass('picked'))));
   });
 
   // Holding Shift hides new calls, and Cmd/Ctrl+Shift removed ones; the fade
@@ -1674,9 +1786,451 @@ function start() {
   document.addEventListener('keyup', holdKeys);
   addEventListener('blur', () => hold(null));
 
+
+  // The cursor. An open card moves with it, and closes without one.
+  function cursorNode() {
+    const n = cursorId ? cy.getElementById(cursorId) : null;
+    return n && n.nonempty() ? n : null;
+  }
+  function setCursor(node, show) {
+    const id = node ? node.id() : null;
+    if (id !== cursorId) {
+      cy.batch(() => {
+        cy.nodes('.cursor').removeClass('cursor');
+        if (node) node.addClass('cursor');
+      });
+      cursorId = id;
+    }
+    if (!tip.hidden && shownId !== id) {
+      if (node) openCard(node); else hideCard();
+    }
+    if (node && show) reveal(node);
+  }
+  // What j and k go through: the selection, or else every function shown.
+  function range() {
+    const p = picked();
+    return (p.nonempty() ? p : visible().nodes(functions)).toArray().sort(compare);
+  }
+  // With no cursor, j and k start at either end. Past either end they let go
+  // of the cursor and the selection, and show the whole graph.
+  function step(by) {
+    const r = range();
+    if (!r.length) return;
+    const c = cursorNode();
+    const i = c ? r.findIndex(n => n.same(c)) + by : by > 0 ? 0 : r.length - 1;
+    if (i >= 0 && i < r.length) setCursor(r[i], true); else runOff();
+  }
+  function runOff() {
+    setCursor(null);
+    select(cy.collection());
+    zoomTo(visible(), 30);
+  }
+  // When the cursor's function is hidden, the cursor moves on as j would.
+  // Past the end, checking it off with x runs off as j does; anything else
+  // only lets go of the cursor.
+  let checkingOff = false;
+  function moveOn(gone) {
+    const next = range().find(n => compare(n, gone) > 0);
+    if (next) setCursor(next, true);
+    else if (checkingOff) runOff();
+    else setCursor(null);
+  }
+  function checkOff() {
+    const these = cursorNode() || picked();
+    if (these.empty()) return;
+    checkingOff = true;
+    try {
+      setDone(these, !these.every(n => n.data('done')));
+    } finally {
+      checkingOff = false;
+    }
+  }
+  // Selects the cursor and its callers, or its callees, along the calls shown.
+  function neighbours(callers) {
+    const c = cursorNode();
+    if (!c) return say('No cursor: press j to put it on a function');
+    const calls = (callers ? c.incomers('edge') : c.outgoers('edge')).not('.hidden');
+    const ends = (callers ? calls.sources() : calls.targets()).not('.hidden').not(c);
+    if (ends.empty()) return say(`${c.data('short')} has no ${callers ? 'callers' : 'callees'} shown`);
+    select(ends.union(c));
+  }
+  function openCursorCard() {
+    let c = cursorNode();
+    if (!c) {
+      c = range()[0];
+      if (!c) return;
+      setCursor(c, true);
+    }
+    openCard(c);
+  }
+  // Escape, and a click on the background: close the card, else let go of
+  // the cursor, else of the selection, else of the search.
+  function escape() {
+    if (!tip.hidden) hideCard();
+    else if (cursorNode()) setCursor(null);
+    else if (picked().nonempty()) select(cy.collection());
+    else if (searchBox.value) clearSearch();
+  }
+  function flip(box, name) {
+    if (box.disabled) return say(`This change has no ${name}`);
+    box.checked = !box.checked;
+    readBox(box);
+  }
+
+  // The line cursor in an open card: a row of its source, and a side, 'old'
+  // (base) or 'new' (head). The keys move it among the lines of its side.
+  // The first key puts it on the card's first change.
+  let lineRow = null, lineSide = null;
+  const hasSide = (row, side) => !!row.querySelector(`td[data-side="${side}"]`);
+  const sidesOf = table => ['new', 'old'].filter(s => table.querySelector(`td[data-side="${s}"]`));
+  const rowsOf = (table, side) => [...table.tBodies[0].rows].filter(r => !side || hasSide(r, side));
+  function setLine(row, side) {
+    tip.querySelectorAll('td.cur').forEach(td => td.classList.remove('cur'));
+    lineRow = row;
+    lineSide = side;
+    row.querySelectorAll(`td[data-side="${side}"]`).forEach(td => td.classList.add('cur'));
+    // Keep a couple of lines of context in view either side.
+    const scroller = row.closest('.body');
+    const r = row.getBoundingClientRect(), v = scroller.getBoundingClientRect(), m = 2 * r.height;
+    const top = v.top + row.closest('table').tHead.offsetHeight + m, bottom = v.bottom - m;
+    if (r.top < top) scroller.scrollTop -= top - r.top;
+    else if (r.bottom > bottom) scroller.scrollTop += r.bottom - bottom;
+  }
+  // The line cursor, with `placed` set when this call put it on the card.
+  function line() {
+    const table = tip.hidden ? null : tip.querySelector('table.src');
+    if (!table) return null;
+    if (lineRow && table.contains(lineRow)) return {table, row: lineRow, side: lineSide, placed: false};
+    const side = sidesOf(table)[0];
+    const rows = side ? rowsOf(table, side) : [];
+    const row = rows.find(r => r.classList.contains('chg')) || rows[0];
+    if (!row) return null;
+    setLine(row, side);
+    return {table, row, side, placed: true};
+  }
+  function moveLine(by) {
+    const at = line();
+    if (!at || at.placed) return;
+    const rows = rowsOf(at.table, at.side);
+    const i = rows.indexOf(at.row) + by;
+    if (i >= 0 && i < rows.length) setLine(rows[i], at.side);
+  }
+  function lineEnd(last) {
+    const at = line();
+    if (!at) return;
+    const rows = rowsOf(at.table, at.side);
+    setLine(rows[last ? rows.length - 1 : 0], at.side);
+  }
+  // To the same line on the other side, or the nearest line it has there.
+  function switchSide(side) {
+    const at = line();
+    if (!at || at.side === side || !sidesOf(at.table).includes(side)) return;
+    const rows = rowsOf(at.table), i = rows.indexOf(at.row);
+    for (let d = 0; d < rows.length; d++) {
+      for (const j of [i + d, i - d]) if (rows[j] && hasSide(rows[j], side)) return setLine(rows[j], side);
+    }
+  }
+  // To the start of the next or previous run of changed rows, on this side
+  // if the run has lines there, else on the other.
+  function nextChange(by) {
+    const at = line();
+    if (!at || at.placed) return;
+    const rows = rowsOf(at.table), i = rows.indexOf(at.row);
+    const chg = r => r && r.classList.contains('chg');
+    const starts = rows.filter((r, j) => chg(r) && !chg(rows[j - 1]));
+    for (const start of by > 0 ? starts : starts.reverse()) {
+      let row = start;
+      while (chg(row) && !hasSide(row, at.side)) row = row.nextElementSibling;
+      const [to, side] = chg(row) ? [row, at.side] : [start, at.side === 'new' ? 'old' : 'new'];
+      const j = rows.indexOf(to);
+      if (by > 0 ? j > i : j < i) return setLine(to, side);
+    }
+  }
+  function lineHere() {
+    const at = line();
+    if (!at) return null;
+    const {side, file, line: n} = at.row.querySelector(`td[data-side="${at.side}"]`).dataset;
+    return {side, file, line: Number(n)};
+  }
+  function openLine(name) {
+    const at = lineHere();
+    if (!at) return;
+    const link = lineLinks(at.side, at.file, at.line).find(l => l.name === name);
+    if (!link) return say(`This page has no ${name} links`);
+    const a = el('a');
+    a.href = link.href;
+    if (link.href.startsWith('https:')) {
+      a.target = '_blank';
+      a.rel = 'noopener';
+    }
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+  function copyLine() {
+    const at = lineHere();
+    if (!at) return;
+    const ref = `${at.file}:${at.line}`;
+    copyText(ref).then(() => say(`Copied ${ref}`), () => say(`Could not copy ${ref}`));
+  }
+
+  // Undo and redo, a step per command: check marks, view settings, the
+  // selection, dragging and Organize. The cursor, the card, the search,
+  // panning, zooming and the side bar are not steps.
+  const past = [], future = [];
+  function record(entry) {
+    past.push(entry);
+    if (past.length > 500) past.shift();
+    future.length = 0;
+  }
+  const snapState = () => ({
+    done: cy.nodes('[?done]').map(n => n.id()).sort(),
+    shown: JSON.parse(JSON.stringify(shown)),
+    picked: picked().map(n => n.id()).sort(),
+  });
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // Runs a command as one step; commands it runs are part of that step.
+  let acting = false;
+  function act(fn) {
+    if (acting) return fn();
+    const before = snapState();
+    acting = true;
+    try {
+      fn();
+    } finally {
+      acting = false;
+    }
+    const after = snapState();
+    if (!same(before, after)) record({kind: 'state', before, after});
+  }
+  function restoreState(s) {
+    const relay = !same(s.shown, shown);
+    Object.assign(shown, JSON.parse(JSON.stringify(s.shown)));
+    syncBoxes();
+    const done = new Set(s.done);
+    cy.nodes(functions).forEach(n => {
+      if (!!n.data('done') !== done.has(n.id())) n.data('done', done.has(n.id()));
+    });
+    saveDone();
+    updateVisibility();
+    const ids = new Set(s.picked);
+    select(cy.nodes(functions).filter(n => ids.has(n.id()) && !n.hasClass('hidden')));
+    if (relay) relayout();
+  }
+  function snapLayout() {
+    const pos = new Map();
+    cy.nodes(functions).forEach(n => pos.set(n.id(), {...n.position()}));
+    return {pos, routes: new Map(routes), order};
+  }
+  const sameLayout = (a, b) => [...a.pos].every(([id, p]) => {
+    const q = b.pos.get(id);
+    return q && Math.abs(p.x - q.x) < 0.5 && Math.abs(p.y - q.y) < 0.5;
+  });
+  // A layout still to come would undo the undo, so it is dropped.
+  function restoreLayout(s) {
+    layoutRun++;
+    cancelAnimationFrame(layoutFrame);
+    routes.clear();
+    s.routes.forEach((r, id) => routes.set(id, r));
+    order = s.order;
+    cy.batch(() => {
+      s.pos.forEach((p, id) => cy.getElementById(id).position(p));
+      cy.edges().forEach(e => {
+        const r = routes.get(e.id());
+        e.data('route', r ? reroute(e, r) : null);
+      });
+    });
+  }
+  function describe(entry) {
+    if (entry.kind === 'layout') return 'the layout';
+    const {before: b, after: a} = entry, what = [];
+    if (!same(b.done, a.done)) what.push('check marks');
+    if (!same(b.shown, a.shown)) what.push('view settings');
+    if (!same(b.picked, a.picked)) what.push('the selection');
+    return what.join(' and ');
+  }
+  function undo() {
+    const entry = past.pop();
+    if (!entry) return say('Nothing to undo');
+    (entry.kind === 'layout' ? restoreLayout : restoreState)(entry.before);
+    future.push(entry);
+    say(`Undid a change to ${describe(entry)}`);
+  }
+  function redo() {
+    const entry = future.pop();
+    if (!entry) return say('Nothing to redo');
+    (entry.kind === 'layout' ? restoreLayout : restoreState)(entry.after);
+    past.push(entry);
+    say(`Redid a change to ${describe(entry)}`);
+  }
+  let grabbed = null;
+  cy.on('grab', 'node', () => { if (!grabbed) grabbed = snapLayout(); });
+  cy.on('free', 'node', () => {
+    const before = grabbed;
+    grabbed = null;
+    const after = before && snapLayout();
+    if (after && !sameLayout(before, after)) record({kind: 'layout', before, after});
+  });
+
+  // The chip at the bottom left: a key that waits for a second one, with the
+  // choices, or a short message.
+  const status = $('status');
+  let statusTimer = 0, pending = [];
+  const KEY_NAMES = {' ': 'Space', Escape: 'Esc'};
+  const kbd = key => el('kbd', KEY_NAMES[key] || key);
+  function say(text) {
+    pending = [];
+    clearTimeout(statusTimer);
+    status.replaceChildren(text);
+    status.hidden = false;
+    statusTimer = setTimeout(() => { status.hidden = true; }, 2500);
+  }
+  function wait(seq, choices) {
+    pending = seq;
+    clearTimeout(statusTimer);
+    const parts = [...seq.map(kbd), ' then '];
+    choices.forEach((k, i) => parts.push(i ? ', ' : '', kbd(k.keys[seq.length]), ' ' + k.name));
+    status.replaceChildren(...parts);
+    status.hidden = false;
+  }
+  function stopWaiting() {
+    if (!pending.length) return;
+    pending = [];
+    status.hidden = true;
+  }
+
+  // The keys. In a card, its keys come first; otherwise the graph's do. The
+  // keys for anywhere work in both. `show` is how the help lists a key, and
+  // a key with no help is listed with the one before it.
+  const KEYMAP = [
+    {mode: 'any', keys: ['?'], help: 'Show these keys', run: () => openUsage(false)},
+    {mode: 'any', keys: ['/'], help: 'Search function names; Enter selects the matches, Esc clears the search',
+     run: () => { searchBox.focus(); searchBox.select(); }},
+    {mode: 'any', keys: ['n'], show: [['n'], ['p']],
+     help: 'Next or previous walkthrough page, which selects its functions; opens the walkthrough when it is closed',
+     run: () => page(1)},
+    {mode: 'any', keys: ['p'], run: () => page(-1)},
+    {mode: 'any', keys: ['c'], help: 'Center on the selection, else the cursor, else the whole graph', run: center},
+    {mode: 'any', keys: ['o'], help: 'Organize: lay out the graph again, undoing any dragging', run: organizeStep},
+    {mode: 'any', keys: ['x'], help: 'Check off the cursor, else the selection, or uncheck them if all are checked off',
+     run: checkOff},
+    {mode: 'any', keys: ['v', 'x'], name: 'checked off', help: 'Show or hide checked-off functions',
+     run: () => flip($('show-done'), 'checked-off functions')},
+    {mode: 'any', keys: ['v', 't'], name: 'tests', help: 'Show or hide tests', run: () => flip($('tests'), 'tests')},
+    {mode: 'any', keys: ['v', 'p'], name: 'up to public API', help: 'Show or hide the callers up to the public API',
+     run: () => flip($('chain'), 'callers up to the public API')},
+    {mode: 'any', show: MAC ? [['⌘Z'], ['⇧⌘Z']] : [['Ctrl+Z'], ['Ctrl+Shift+Z']],
+     help: 'Undo or redo a change to check marks, view settings, the selection or the layout'},
+    {mode: 'map', keys: ['j'], show: [['j'], ['k']], repeat: true,
+     help: 'Cursor to the next or previous function, in the selection if there is one', run: () => step(1)},
+    {mode: 'map', keys: ['k'], repeat: true, run: () => step(-1)},
+    {mode: 'map', keys: ['h'], show: [['h'], ['l']], help: 'Select the cursor and its callers, or its callees',
+     run: () => neighbours(true)},
+    {mode: 'map', keys: ['l'], run: () => neighbours(false)},
+    {mode: 'map', keys: [' '], help: "Open the cursor's source card", run: openCursorCard},
+    {mode: 'map', keys: ['Escape'], help: 'Clear the cursor, else the selection', run: escape},
+    {mode: 'card', keys: ['j'], show: [['j'], ['k']], repeat: true, help: 'Next or previous line', run: () => moveLine(1)},
+    {mode: 'card', keys: ['k'], repeat: true, run: () => moveLine(-1)},
+    {mode: 'card', keys: ['h'], show: [['h'], ['l']], help: 'Base or head side', run: () => switchSide('old')},
+    {mode: 'card', keys: ['l'], run: () => switchSide('new')},
+    {mode: 'card', keys: [']'], show: [[']'], ['[']], repeat: true, help: 'Next or previous change',
+     run: () => nextChange(1)},
+    {mode: 'card', keys: ['['], repeat: true, run: () => nextChange(-1)},
+    {mode: 'card', keys: ['g', 'g'], show: [['g', 'g'], ['G']], name: 'first line', help: 'First or last line',
+     run: () => lineEnd(false)},
+    {mode: 'card', keys: ['G'], run: () => lineEnd(true)},
+    {mode: 'card', keys: ['g', 'h'], name: 'GitHub', help: 'Open the line on GitHub', run: () => openLine('GitHub')},
+    {mode: 'card', keys: ['g', 'z'], name: 'Zed', help: 'Open the line in Zed', run: () => openLine('Zed')},
+    {mode: 'card', keys: ['y'], help: 'Copy the line as file:line', run: copyLine},
+    {mode: 'card', keys: [' '], show: [[' '], ['Escape']], help: 'Close the card', run: hideCard},
+    {mode: 'card', keys: ['Escape'], run: escape},
+  ];
+  const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Fn', 'OS']);
+  document.addEventListener('keydown', e => {
+    if (e.isComposing || e.defaultPrevented || MODIFIERS.has(e.key)) return;
+    // The help dialog closes itself on Escape.
+    if (usage.open) {
+      if (e.key === '?') {
+        e.preventDefault();
+        usage.close();
+      }
+      return;
+    }
+    if (typing()) return;
+    // Cmd on a Mac, Ctrl elsewhere. Ctrl+Alt is AltGr, which types characters.
+    const altGr = e.ctrlKey && e.altKey;
+    const mod = MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey && !altGr;
+    if (mod && !e.altKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      stopWaiting();
+      if (e.shiftKey) redo(); else undo();
+      return;
+    }
+    if (e.metaKey || (e.ctrlKey && !altGr)) return;
+    // A control focused with Tab keeps Space and Enter.
+    const a = document.activeElement;
+    if ((e.key === ' ' || e.key === 'Enter') && a && a !== document.body
+        && a.matches('button, a[href], input, select, summary, [tabindex]')) return;
+    const seq = [...pending, e.key];
+    const mode = tip.hidden ? 'map' : 'card';
+    const keys = KEYMAP.filter(k => k.keys && (k.mode === mode || k.mode === 'any')
+      && seq.every((key, i) => k.keys[i] === key));
+    const exact = keys.find(k => k.keys.length === seq.length && k.mode === mode)
+      || keys.find(k => k.keys.length === seq.length);
+    const longer = keys.filter(k => k.keys.length > seq.length);
+    stopWaiting();
+    if (exact) {
+      e.preventDefault();
+      if (!e.repeat || exact.repeat) act(exact.run);
+    } else if (longer.length) {
+      e.preventDefault();
+      wait(seq, longer);
+    } else if (seq.length > 1) {
+      e.preventDefault(); // the key that cancelled a prefix
+    }
+  });
+
+  // The help lists the keys from the table, then the mouse gestures.
+  {
+    const MOD = MAC ? '⌘' : 'Ctrl';
+    const keyCell = k => {
+      const dt = el('dt');
+      (k.show || [k.keys]).forEach((seq, i) => {
+        if (i) dt.append(' / ');
+        seq.forEach((key, j) => dt.append(j ? ' ' : '', kbd(key)));
+      });
+      return dt;
+    };
+    const list = rows => {
+      const dl = el('dl');
+      for (const [dt, dd] of rows) dl.append(dt, dd);
+      return dl;
+    };
+    const html = (tag, s) => {
+      const e = el(tag);
+      e.innerHTML = s; // fixed text, below
+      return e;
+    };
+    const parts = [];
+    for (const [mode, title] of [['any', 'Anywhere'], ['map', 'In the graph'], ['card', 'In a source card']]) {
+      parts.push(el('h3', title), list(KEYMAP.filter(k => k.mode === mode && k.help).map(k => [keyCell(k), el('dd', k.help)])));
+    }
+    parts.push(el('h3', 'Mouse'), list([
+      ['Click a function', 'Put the cursor on it and open its source card. Click it again to close the card.'],
+      ["Click a function's box", "Check it off, or the whole selection if it is selected. A package's box checks off its functions."],
+      ['<kbd>Shift</kbd>-click, <kbd>Shift</kbd>-drag', 'Add functions to the selection, or take them out. Shift-click a package for all of its functions.'],
+      ['Click the background', 'Close the card, else clear the cursor, else the selection.'],
+      ['Hold <kbd>Shift</kbd>', `Hide new calls (green), or hold <kbd>${MOD}</kbd>&thinsp;<kbd>Shift</kbd> to hide removed calls (red). While you point at a function or package, the fading follows only the calls still shown.`],
+      ['Wheel', 'Zoom; <kbd>Ctrl</kbd>+wheel pans. In trackpad mode (under View), scrolling pans and pinching zooms.'],
+      ['Drag', "Move a function or package, or pan the graph. Drag a source card's side to resize it; double-click the side to reset."],
+    ].map(([dt, dd]) => [html('dt', dt), html('dd', dd)])));
+    parts.push(el('h3', 'Walkthrough'), html('p', 'An agent can write a tour of this change to <code>walkthrough.js</code>, next to this page; <code>AGENTS.md</code> there says how. Reload the page, and the map icon in the activity bar opens it.'));
+    $('usage-body').replaceChildren(...parts);
+  }
+
   // Walkthrough: pages that an agent wrote to walkthrough.js, next to this
   // page (AGENTS.md there says how), each Markdown and the functions,
-  // packages or files to center the graph on. A page opened from disk cannot
+  // packages or files to select. A page opened from disk cannot
   // read other files, but it can load a script.
   const WALK_KEY = `cgdiff.walk.${DATA.meta.base}..${DATA.meta.head}`;
   const MARKDOWN = ['https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js',
@@ -1697,17 +2251,20 @@ function start() {
     if (!value.length) return 'CGDIFF_WALKTHROUGH has no pages.';
     for (const [i, p] of value.entries()) {
       if (!p || typeof p.text !== 'string') return `page ${i + 1} has no "text" string.`;
-      if (p.focus != null && !(Array.isArray(p.focus) && p.focus.every(f => typeof f === 'string')))
-        return `page ${i + 1}'s "focus" should be an array of strings.`;
+      const items = p.selection ?? p.focus;
+      if (items != null && !(Array.isArray(items) && items.every(f => typeof f === 'string')))
+        return `page ${i + 1}'s "selection" should be an array of strings.`;
     }
     return null;
   }
 
-  // A focus item names a function by id, or a package or a file, which
-  // stand for the functions in them.
+  // A selection item names a function by id, or a package or a file, which
+  // stand for the functions in them. Pages written before it was called
+  // "selection" call it "focus".
   function walkTargets() {
     const all = cy.collection(), unknown = [];
-    for (const item of pages[pageAt].focus || []) {
+    const page = pages[pageAt];
+    for (const item of page.selection ?? page.focus ?? []) {
       const n = cy.getElementById(item);
       const found = n.nonempty() && !n.data('group') ? n
         : cy.nodes(functions).filter(m => m.data('grp') === item || m.data('file') === item);
@@ -1725,14 +2282,9 @@ function start() {
     if (n.data('done') && !shown.done) return ['checked off', $('show-done')];
     return null;
   }
-  // Outlines the page's functions, and says which it cannot show. Returns
-  // those shown.
-  function markTargets() {
+  // Says which of the page's functions it cannot show. Returns those shown.
+  function pageNote() {
     const {all, unknown} = walkTargets();
-    cy.batch(() => {
-      cy.nodes('.walked').removeClass('walked');
-      all.addClass('walked');
-    });
     const hidden = all.filter('.hidden');
     const settings = new Map();
     hidden.forEach(n => { const by = hiddenBy(n); if (by) settings.set(by[0], by[1]); });
@@ -1741,13 +2293,16 @@ function start() {
       const line = el('div', `${plural(hidden.length, 'function')} hidden by the view settings: ${[...settings.keys()].join(', ')}.`);
       const show = el('button', 'Show');
       show.type = 'button';
-      show.addEventListener('click', () => {
-        afterLayout = () => { if (walkOpen()) focusPage(); };
+      // One step: the settings, and the selection they let the page make.
+      show.addEventListener('click', () => act(() => {
         for (const box of settings.values()) {
           box.checked = true;
-          box.dispatchEvent(new Event('change'));
+          readBox(box);
         }
-      });
+        setCursor(null);
+        select(pageNote());
+        afterLayout = () => { if (walkOpen()) showPage(); };
+      }));
       line.append(show);
       lines.push(line);
     } else if (hidden.nonempty()) {
@@ -1758,16 +2313,15 @@ function start() {
     walkNote.hidden = !lines.length;
     return all.not('.hidden');
   }
-  // Centers the page's functions, closer in than Center would for one or two.
-  function focusPage() {
-    if (!tip.hidden) hideCard();
-    const v = markTargets();
-    if (v.empty()) return;
-    const bb = v.boundingBox(), pad = 60, w = cy.width(), h = cy.height();
-    const zoom = clamp(Math.min(1.2, (w - 2 * pad) / bb.w, (h - 2 * pad) / bb.h), cy.minZoom(), cy.maxZoom());
-    cy.stop();
-    cy.animate({zoom, pan: {x: w / 2 - zoom * (bb.x1 + bb.w / 2), y: h / 2 - zoom * (bb.y1 + bb.h / 2)},
-                duration: 300});
+  // Selects the page's functions, clears the cursor and centers them,
+  // closer in than Center would for one or two.
+  function showPage() {
+    const v = pageNote();
+    act(() => {
+      setCursor(null);
+      select(v);
+    });
+    zoomTo(v);
   }
   function renderPage(refocus) {
     if (walkError) {
@@ -1792,24 +2346,28 @@ function start() {
     $('walk-pos').textContent = `${pageAt + 1}/${pages.length}`;
     if (refocus) {
       side.scrollTop = 0;
-      focusPage();
+      showPage();
     } else {
-      markTargets();
+      pageNote();
     }
   }
   function turn(by) {
-    pageAt = clamp(pageAt + by, 0, pages.length - 1);
+    const to = clamp(pageAt + by, 0, pages.length - 1);
+    if (to === pageAt) return;
+    pageAt = to;
     store.set(WALK_KEY, String(pageAt));
     renderPage(true);
   }
-  $('walk-prev').addEventListener('click', () => turn(-1));
-  $('walk-next').addEventListener('click', () => turn(1));
-  onPanel = () => {
+  // n and p. The first press, while the walkthrough is closed, opens it.
+  function page(by) {
     if (!pages) return;
-    if (walkOpen()) renderPage(true);
-    else cy.nodes('.walked').removeClass('walked');
-  };
-  onVisibility = () => { if (pages && !walkError && walkOpen()) markTargets(); };
+    if (!walkOpen()) showPanel('walk');
+    else if (!walkError) turn(by);
+  }
+  $('walk-prev').addEventListener('click', () => act(() => turn(-1)));
+  $('walk-next').addEventListener('click', () => act(() => turn(1)));
+  onPanel = () => { if (pages && walkOpen()) renderPage(true); };
+  onVisibility = () => { if (pages && !walkError && walkOpen()) pageNote(); };
   loadScript('walkthrough.js').then(() => {
     const value = typeof CGDIFF_WALKTHROUGH === 'undefined' ? undefined : CGDIFF_WALKTHROUGH;
     if (value === null) return; // the stub that cgdiff writes

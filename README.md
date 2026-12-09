@@ -69,10 +69,10 @@ minutes (Rust). Later runs reuse the databases of commits they have seen. Run
 it from a clone of the repository to skip fetching the commits.
 
 In the page, click a function to see its diff. The map icon in the bar on the
-left opens the walkthrough, with Prev and Next buttons. The `?` at the top
-right lists the shortcuts that aren't obvious: type anywhere to search, hold
-Shift to hide added calls, and so on. Ask the agent anything else in the same
-session.
+left opens the walkthrough, with Prev and Next buttons. The keyboard works
+too: `j` and `k` step through the functions, Space opens one's diff, `n` and
+`p` turn the walkthrough's pages, and `/` searches. The `?` at the top right
+lists the rest. Ask the agent anything else in the same session.
 
 cgdiff draws one language per pull request: the one most of the changed
 source files are in. If others changed too, the agent says so, and can draw
