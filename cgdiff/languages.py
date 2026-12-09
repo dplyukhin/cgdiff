@@ -7,11 +7,13 @@ optionally, `tests`), plus an entry here.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import zlib
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 
 QUERIES = Path(__file__).parent / "queries"
 
@@ -158,3 +160,14 @@ LANGUAGES = {
         tests=(r"(^|/)(test|spec)/", r"_(test|spec)\.rb$"),
     ),
 }
+
+
+def source_counts(paths: Iterable[str]) -> Counter[str]:
+    """How many of `paths` are source files of each language, leaving out
+    those its settings exclude (generated code, tooling)."""
+    counts: Counter[str] = Counter()
+    for path in paths:
+        for lang in LANGUAGES.values():
+            if path.endswith(lang.extensions) and not any(re.search(p, path) for p in lang.exclude):
+                counts[lang.name] += 1
+    return counts

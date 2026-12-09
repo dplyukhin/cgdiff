@@ -10,10 +10,10 @@ import dataclasses
 import hashlib
 
 from cgdiff import links, pullrequest, render, sources, walkthrough
-from cgdiff.__main__ import parse_args
+from cgdiff.__main__ import choose_language, parse_args
 from cgdiff.extract import ExtractionError, build_database, check_coverage, excluder, load
 from cgdiff.graphdiff import add_public_chains, changed_lines, diff, parse_hunks, slice_view
-from cgdiff.languages import BLANK_PREFIX, LANGUAGES, prepare_go
+from cgdiff.languages import BLANK_PREFIX, LANGUAGES, prepare_go, source_counts
 from unittest import mock
 
 from cgdiff.model import CallGraph, Function
@@ -465,8 +465,8 @@ class PullRequestTest(unittest.TestCase):
             self.assertIsNone(pullrequest.parse_url(text), text)
 
     def test_arguments(self):
-        a = parse_args(["--lang", "go", "--pr", "https://github.com/o/r/pull/3"])
-        self.assertEqual(a.pr, ("o/r", 3))
+        a = parse_args(["--pr", "https://github.com/o/r/pull/3"])
+        self.assertEqual((a.pr, a.lang), (("o/r", 3), None))
         self.assertEqual(parse_args(["--lang", "go", "--pr", "3", "--base", "b", "--head", "h"]).pr, 3)
         with mock.patch("sys.stderr", io.StringIO()):
             for argv in (["--pr", "https://github.com/o/r/pull/3", "--head", "h"],
@@ -499,6 +499,36 @@ class PullRequestTest(unittest.TestCase):
             with self.assertRaisesRegex(pullrequest.PullRequestError, "lacks commit"):
                 pullrequest.checkout(dataclasses.replace(pr, head="f" * 40), repo, Path(d) / "cache", print)
 
+
+
+class LanguageChoiceTest(unittest.TestCase):
+    def test_source_counts_skip_excluded_files(self):
+        self.assertEqual(source_counts(["a.go", "a_test.go", "mocks/m.go", "src/x.rs", "README.md",
+                                        "lib/c.ts", "lib/c.js", "temporalio/api/x.py"]),
+                         {"go": 2, "rust": 1, "typescript": 1})
+
+    def test_choose_language(self):
+        with tempfile.TemporaryDirectory() as d:
+            git = lambda *args: subprocess.run(
+                ["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@example.com",
+                 "-c", "commit.gpgsign=false", *args], check=True, capture_output=True, text=True).stdout.strip()
+            git("init", "-q")
+            git("commit", "-q", "--allow-empty", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            commits = {}
+            for name, files in (("tie", ["a.go", "b.rs"]), ("go", ["c.go", "d.md"])):
+                for f in files:
+                    (Path(d) / f).write_text("x\n")
+                git("add", "-A")
+                git("commit", "-q", "-m", name)
+                commits[name] = git("rev-parse", "HEAD")
+            with mock.patch("sys.stderr", io.StringIO()) as err:
+                self.assertEqual(choose_language(Path(d), base, commits["go"]), "go")
+                self.assertIn("also changed: rust (1)", err.getvalue())
+                with self.assertRaisesRegex(SystemExit, "are go as rust"):
+                    choose_language(Path(d), base, commits["tie"])
+                with self.assertRaisesRegex(SystemExit, "none of the changed files"):
+                    choose_language(Path(d), commits["tie"], commits["tie"])
 
 
 class WalkthroughTest(unittest.TestCase):

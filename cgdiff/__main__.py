@@ -11,9 +11,9 @@ import tempfile
 from pathlib import Path
 
 from . import links, pullrequest, render, sources, walkthrough
-from .extract import ExtractionError, excluder, extract, log, resolve, snapshot_dir
+from .extract import ExtractionError, excluder, extract, log, resolve, run, snapshot_dir
 from .graphdiff import add_public_chains, changed_lines, diff, slice_view
-from .languages import LANGUAGES
+from .languages import LANGUAGES, source_counts
 
 BUNDLE_URL = "https://github.com/github/codeql-action/releases"
 
@@ -37,7 +37,8 @@ def pr_arg(text: str) -> int | tuple[str, int]:
 
 def parse_args(argv):
     p = argparse.ArgumentParser(prog="cgdiff", description=__doc__)
-    p.add_argument("--lang", required=True, choices=sorted(LANGUAGES))
+    p.add_argument("--lang", choices=sorted(LANGUAGES),
+                   help="language to draw (default: the one most changed source files are in)")
     p.add_argument("--pr", type=pr_arg, metavar="URL",
                    help="pull request to diff, which sets --base and --head and fetches its "
                         "commits if needed; a number instead only points GitHub links at it")
@@ -76,14 +77,29 @@ def parse_args(argv):
     return a
 
 
+def choose_language(repo: Path, base: str, head: str) -> str:
+    """The language most of the change's source files are in."""
+    paths = run(["git", "-C", repo, "diff", "--name-only", "-z", "--no-renames", base, head],
+                quiet=True).split("\0")
+    ranked = source_counts(p for p in paths if p).most_common()
+    if not ranked:
+        sys.exit(f"cgdiff: none of the changed files is source code that cgdiff draws; pass "
+                 f"--lang to choose a language ({', '.join(sorted(LANGUAGES))})")
+    if len(ranked) > 1 and ranked[0][1] == ranked[1][1]:
+        sys.exit(f"cgdiff: as many changed files are {ranked[0][0]} as {ranked[1][0]} "
+                 f"({ranked[0][1]} each); pass --lang to choose")
+    name, n = ranked[0]
+    others = ", ".join(f"{k} ({v})" for k, v in ranked[1:])
+    log(f"drawing {name}, the language of {n} changed files"
+        + (f"; also changed: {others}, which --lang draws instead" if others else ""))
+    return name
+
+
 def main(argv=None) -> None:
     a = parse_args(argv)
     if not shutil.which(a.codeql):
         sys.exit(f"cgdiff: CodeQL CLI not found at {a.codeql!r}. Install the CodeQL bundle "
                  f"from {BUNDLE_URL}, then pass --codeql or set CODEQL.")
-    lang = LANGUAGES[a.lang]
-    excluded = excluder([*lang.exclude, *a.exclude])
-    is_test = excluder(lang.tests)
 
     pr, title, github = a.pr, a.title, a.github_repo
     try:
@@ -100,6 +116,9 @@ def main(argv=None) -> None:
 
     try:
         base_sha, head_sha = resolve(a.repo, a.base), resolve(a.repo, a.head)
+        lang = LANGUAGES[a.lang or choose_language(a.repo, base_sha, head_sha)]
+        excluded = excluder([*lang.exclude, *a.exclude])
+        is_test = excluder(lang.tests)
         base = extract(a.codeql, lang, a.repo, base_sha, a.cache, excluded, is_test)
         head = extract(a.codeql, lang, a.repo, head_sha, a.cache, excluded, is_test)
     except ExtractionError as e:
