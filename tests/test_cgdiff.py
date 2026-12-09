@@ -125,6 +125,23 @@ class LoadTest(unittest.TestCase):
         self.assertIn(f"--extractor-option=java.buildless_dependency_dir={Path(d) / 'java' / 'deps'}",
                       args)
 
+    def test_rust_runs_no_build_scripts(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch("cgdiff.extract.run") as run:
+            db = Path(d) / "rust" / "abc" / "db"
+            db.parent.mkdir(parents=True)
+            build_database("codeql", LANGUAGES["rust"], db.parent / "src", db)
+            env = run.call_args.kwargs["env"]
+            self.assertEqual(json.loads(env["CODEQL_EXTRACTOR_RUST_OPTION_BUILD_SCRIPT_COMMAND"])[0]
+                             .rsplit("/", 1)[-1], "true")
+            # A database built with other settings is rebuilt.
+            (db.parent / "db.complete").write_text("--language=rust")
+            run.reset_mock()
+            build_database("codeql", LANGUAGES["rust"], db.parent / "src", db)
+            run.assert_called_once()
+            run.reset_mock()
+            build_database("codeql", LANGUAGES["rust"], db.parent / "src", db)
+            run.assert_not_called()
+
 
 class CoverageTest(unittest.TestCase):
     def test_low_coverage_fails(self):

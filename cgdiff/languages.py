@@ -6,8 +6,10 @@ optionally, `tests`), plus an entry here.
 """
 from __future__ import annotations
 
+import json
+import shutil
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
@@ -33,6 +35,9 @@ class Language:
     # Extractor option naming a directory for downloaded dependencies, which
     # cgdiff shares across commits so they are fetched once.
     dependency_dir_option: str | None = None
+    # Environment for `codeql database create`, for extractor settings that
+    # have no --extractor-option.
+    env: dict[str, str] = field(default_factory=dict)
 
     @property
     def query_dir(self) -> Path:
@@ -110,6 +115,23 @@ LANGUAGES = {
                  r"^(packages/[^/]+/)?scripts/", r"^packages/docs/", r"^\.github/"),
         # packages/test and the private test-* packages; packages/testing is public API.
         tests=(r"(^|/)(test|tests|__tests__|test-[^/]+)/", r"\.(test|spec)\.[cm]?[jt]sx?$"),
+    ),
+    "rust": Language(
+        name="rust",
+        # No build. The extractor loads the Cargo workspace, which fetches the
+        # crates it needs into Cargo's cache, but by default it also runs every
+        # build script and compiles proc macros, running the repository's code.
+        # A no-op build-script command turns off both, so code that build
+        # scripts or proc macros generate (protobuf bindings, serde derives)
+        # is missing.
+        create_args=("--language=rust",),
+        env={"CODEQL_EXTRACTOR_RUST_OPTION_BUILD_SCRIPT_COMMAND":
+             json.dumps([shutil.which("true") or "true"])},
+        extensions=(".rs",),
+        exclude=(r"(^|/)target/", r"^\.github/"),
+        # Integration tests and benchmarks; the query finds #[test] functions
+        # and test modules elsewhere.
+        tests=(r"(^|/)tests/", r"(^|/)benches/"),
     ),
     "csharp": Language(
         name="csharp",

@@ -22,6 +22,7 @@ API that reaches them, as an interactive page.
 | TypeScript, JavaScript | `typescript` | Node.js on `PATH`, which runs the extractor's TypeScript compiler |
 | C# | `csharp` | The .NET SDK, to restore NuGet packages. The extractor downloads one if none is installed. |
 | Ruby | `ruby` | Nothing |
+| Rust | `rust` | A Rust toolchain, whose Cargo loads the workspace. rustup may install the toolchain the repository pins. |
 
 No language needs the repository to be built.
 
@@ -46,7 +47,7 @@ on.
 - Snapshots and databases are cached per commit in `~/.cache/cgdiff` (set with
   `--cache` or `$CGDIFF_CACHE`), so a later diff against the same base reuses
   them. Building one database for a Temporal SDK takes from 5 seconds
-  (TypeScript) to about a minute (Java, Ruby).
+  (TypeScript) to about two minutes (Rust).
 - Output goes to a directory under the system's temporary directory, named
   after the repository and pull request (set it with `--out`): `viewer.html`,
   and `diff.json`, the data it draws. `viewer.html` embeds the absolute paths
@@ -88,6 +89,7 @@ What counts as public:
 | TypeScript | What a package's `main` or `exports` entry exports, without `private` or `@internal` members |
 | C# | Public members of public types outside `Internal` namespaces |
 | Ruby | Public methods and `initialize`, outside `Internal` namespaces and YARD `@api private` |
+| Rust | `pub` items that other crates can reach from a library crate's root, directly or through `pub use`, `pub` methods of those types, and trait implementations for them |
 
 ## Network use
 
@@ -99,6 +101,7 @@ ship in the bundle.
 |---|---|---|
 | Java dependencies (Maven Central) | The first Java database on a machine | About 430 jars (830 MB) for sdk-java, which CodeQL guesses from imports. They are kept in `<cache>/java/deps`, so later databases download only new ones. |
 | C# packages (nuget.org) | Each C# database | About 1.5 GB for sdk-dotnet the first time, kept in `<cache>/csharp/deps`. Later builds check nuget.org and download only new packages. |
+| Rust crates (crates.io) | Only for crates missing from Cargo's cache | The workspace's dependencies, into `~/.cargo/registry`, as `cargo fetch` would. Nothing on a machine that has built the repository. |
 | Go modules (module proxy) | Only for modules missing from the module cache | Nothing on a machine that has built the repository. Go may also download a newer toolchain if `go.mod` asks for one. |
 | Pull request (GitHub API) | Each run with `--pr` | With a URL, two requests for the title and commits; with a number, one for the title unless `--title` is set. They go through the `gh` CLI if it is signed in, otherwise to the REST API without credentials. |
 | Pull request commits (GitHub) | A `--pr` URL whose commits aren't local or cached | The two commits, without history, into `<cache>/repos` |
@@ -106,9 +109,10 @@ ship in the bundle.
 
 ## Limitations
 
-- Calls resolve to their static target. A call through an interface points at
-  the interface method. Only the public-API chains follow implementations, and
-  only those of interfaces declared in the repository.
+- Calls resolve to their static target. A call through an interface (or a
+  Rust trait object or generic bound) points at the interface method. Only the
+  public-API chains follow implementations, and only those of interfaces
+  declared in the repository.
 - Calls the extractor can't resolve are missing, not wrong. This happens most
   in dynamic code:
   - Python calls on untyped values
@@ -126,6 +130,11 @@ ship in the bundle.
 - Java and C# databases are built without compiling, so generated sources
   (such as the API protos) are missing or excluded, and calls into them do not
   resolve.
+- Rust databases are built without running build scripts or proc macros,
+  since either would run the repository's code. What they generate is
+  missing: protobuf bindings, derives such as serde's, and attribute macros'
+  rewrites. Calls that a macro from another crate expands to (`info!`,
+  `select!`) are left out, but calls in its arguments are kept.
 - Generated code, tooling and nested modules are excluded per language (see
   `cgdiff/languages.py`; add more with `--exclude`).
 - GitHub's pull request page has anchors only for the lines its diff shows, so

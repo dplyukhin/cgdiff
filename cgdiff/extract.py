@@ -4,7 +4,9 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -12,7 +14,7 @@ import time
 from collections import defaultdict
 from dataclasses import replace
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Mapping
 
 from .languages import BLANK_PREFIX, Language
 from .model import CallGraph, Function
@@ -34,12 +36,13 @@ def log(msg: str) -> None:
     print(msg, file=sys.stderr)
 
 
-def run(cmd: list, quiet: bool = False) -> str:
+def run(cmd: list, quiet: bool = False, env: Mapping[str, str] | None = None) -> str:
     cmd = [str(c) for c in cmd]
     start = time.monotonic()
     if not quiet:
-        log("+ " + " ".join(cmd))
-    proc = subprocess.run(cmd, text=True, capture_output=True)
+        log("+ " + " ".join([*(f"{k}={shlex.quote(v)}" for k, v in (env or {}).items()), *cmd]))
+    proc = subprocess.run(cmd, text=True, capture_output=True,
+                          env={**os.environ, **env} if env else None)
     if proc.returncode != 0:
         tail = "\n".join((proc.stderr or proc.stdout).strip().splitlines()[-20:])
         raise ExtractionError(f"`{' '.join(cmd)}` exited with {proc.returncode}:\n{tail}")
@@ -82,11 +85,12 @@ def build_database(codeql: str, lang: Language, src: Path, db: Path) -> None:
     # The marker records how the database was built, so changing the
     # arguments (or the cgdiff version that chose them) rebuilds it.
     done = db.with_name(db.name + ".complete")
-    if done.exists() and done.read_text() == "\n".join(args):
+    marker = "\n".join([*args, *(f"{k}={v}" for k, v in sorted(lang.env.items()))])
+    if done.exists() and done.read_text() == marker:
         return
     run([codeql, "database", "create", db, f"--source-root={src}", "--overwrite",
-         "--threads=0", *args])
-    done.write_text("\n".join(args))
+         "--threads=0", *args], env=lang.env)
+    done.write_text(marker)
 
 
 def run_query(codeql: str, lang: Language, db: Path, bqrs: Path) -> Tables:
