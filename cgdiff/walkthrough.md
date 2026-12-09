@@ -30,11 +30,36 @@ Each page has:
 
 Under each page, the viewer lists focus items it cannot find, and functions
 that its view settings hide (tests, checked-off functions, caller chains up to
-the public API), with a button to show them. Turn through every page once to
-check.
+the public API), with a button to show them. Before you finish, check that
+`walkthrough.js` parses and that each focus item is an `id`, `grp` or `file`
+in `diff.json`. If you can open the page, turn through every page as well.
 
 cgdiff keeps `walkthrough.js` when it is run again for the same commits. For
 other commits it moves it aside, to `walkthrough-<old head>.js`.
+
+## What to write
+
+Write for a reviewer who knows the repository but not this change, and who
+has the code open beside your pages.
+
+- Open with what the change does and why, and how it is organized, on a page
+  whose focus is the main packages or nothing. The pull request's description
+  often says why.
+- Then give each part of the change a page, in an order a reviewer can
+  follow: usually from the public API or entry point inward, or along the
+  data's path. Focus each page on the few functions it discusses, and call
+  them by the names the graph draws (`short`).
+- Explain what behaves differently and what that means for callers, rather
+  than restating the diff, which the viewer shows. Point out what deserves a
+  careful look: changed public behavior, removed calls, error handling,
+  concurrency, compatibility.
+- Close with the tests: what the change covers and what it leaves out.
+- Keep each page to about a screenful. Most changes need 4 to 10 pages.
+
+`diff.json` holds the source of every function drawn, so it can be large.
+Rather than reading it whole, summarize it with a short script (functions by
+status and package, changed public functions, added and removed calls) and
+read the code of the functions you write about.
 
 ## What is in diff.json
 

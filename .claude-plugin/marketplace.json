@@ -1,0 +1,14 @@
+{
+  "name": "cgdiff",
+  "description": "cgdiff, a skill that explains a pull request beside its call graph",
+  "owner": {
+    "name": "dplyukhin"
+  },
+  "plugins": [
+    {
+      "name": "cgdiff",
+      "source": "./",
+      "description": "Draws how a pull request changes its repository's call graph, with CodeQL, and walks you through the change beside it."
+    }
+  ]
+}

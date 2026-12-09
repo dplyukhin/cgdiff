@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs the cgdiff package that ships with this plugin, which needs only Python.
+root=$(cd -P "$(dirname "$0")/../../.." && pwd) || exit 1
+# Isolated (-I) so that modules in the current directory, which is often the
+# repository under review, cannot shadow cgdiff's imports.
+exec "${CGDIFF_PYTHON:-python3}" -I -c '
+import runpy, sys
+if sys.version_info < (3, 10):
+    sys.exit(f"cgdiff needs Python 3.10 or later, but {sys.executable} is "
+             f"{sys.version.split()[0]}; set CGDIFF_PYTHON to a newer one")
+sys.path.insert(0, sys.argv.pop(1))
+runpy.run_module("cgdiff", run_name="__main__", alter_sys=True)
+' "$root" "$@"

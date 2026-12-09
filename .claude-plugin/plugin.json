@@ -1,0 +1,7 @@
+{
+  "name": "cgdiff",
+  "description": "Draws how a pull request changes its repository's call graph, with CodeQL, and walks you through the change beside it.",
+  "author": {"name": "dplyukhin"},
+  "repository": "https://github.com/dplyukhin/cgdiff",
+  "keywords": ["code review", "pull request", "call graph", "codeql"]
+}

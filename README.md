@@ -1,66 +1,87 @@
 # cgdiff
 
-cgdiff uses CodeQL to draw how a change alters a repository's call graph: the
-functions and calls it adds, removes or modifies, their callers, and the public
-API that reaches them, as an interactive page.
+cgdiff is a skill for Claude Code and Codex that explains a pull request
+beside its call graph. It uses CodeQL to draw the functions and calls the
+change adds, removes or modifies, their callers, and the public API that
+reaches them, as an interactive page. Then the agent writes a walkthrough,
+which the page shows a step at a time, centering the graph on what each step
+is about.
 
 ![cgdiff's viewer: a pull request's call graph, with one function's diff open](docs/screenshot.png)
 
-## Requirements
+## Install
 
-- Python 3.10 or later, and git.
+You need:
+
+- Python 3.10 or later, and git. If `python3` is older, set `CGDIFF_PYTHON`
+  to a newer one.
 - The CodeQL bundle (the CLI and its libraries), from
-  https://github.com/github/codeql-action/releases. The CLI is free to use on
-  open-source code.
-- Whatever the language needs:
+  https://github.com/github/codeql-action/releases, with its `codeql` on
+  `PATH` or named by `CODEQL` in your shell's profile. The CLI is free to use
+  on open-source code.
+- Whatever the pull request's language needs:
 
-| Language | `--lang` | Also needs |
-|---|---|---|
-| Go | `go` | The Go toolchain the repository needs |
-| Java | `java` | Nothing |
-| Python | `python` | Nothing |
-| TypeScript, JavaScript | `typescript` | Node.js on `PATH`, which runs the extractor's TypeScript compiler |
-| C# | `csharp` | The .NET SDK, to restore NuGet packages. The extractor downloads one if none is installed. |
-| Ruby | `ruby` | Nothing |
-| Rust | `rust` | A Rust toolchain, whose Cargo loads the workspace. rustup may install the toolchain the repository pins. |
+| Language | Also needs |
+|---|---|
+| Go | The Go toolchain the repository needs |
+| Java | Nothing |
+| Python | Nothing |
+| TypeScript, JavaScript | Node.js on `PATH`, which runs the extractor's TypeScript compiler |
+| C# | The .NET SDK, to restore NuGet packages. The extractor downloads one if none is installed. |
+| Ruby | Nothing |
+| Rust | A Rust toolchain, whose Cargo loads the workspace. rustup may install the toolchain the repository pins. |
 
 No language needs the repository to be built.
 
-## Usage
+Then install the plugin. In Claude Code (2.1.275 or later):
 
-```sh
-python3 -m cgdiff --lang go --pr https://github.com/temporalio/sdk-go/pull/2955
+```
+/plugin install cgdiff --marketplace dplyukhin/cgdiff
 ```
 
-cgdiff prints where it wrote `viewer.html`; open it in a browser. Click a
-function to see its diff. The `?` at the top right lists the shortcuts that
-aren't obvious: type anywhere to search, hold Shift to hide added calls, and so
-on.
+In earlier versions, run `/plugin marketplace add dplyukhin/cgdiff`, then
+`/plugin install cgdiff@cgdiff`. In Codex:
 
-To have an agent explain the change, point it at the output directory and ask
-for a walkthrough. The directory's `AGENTS.md` tells it how: it fills in
-`walkthrough.js` with pages of Markdown, each naming the functions to center
-the graph on. Reload the viewer, and a map icon in the activity bar opens the
-pages, with Prev and Next buttons.
+```sh
+codex plugin marketplace add dplyukhin/cgdiff
+codex plugin add cgdiff@cgdiff
+```
 
-- `--pr URL` compares the pull request's head with its merge base, as
-  GitHub's diff does. It reads the commits from `--repo`, or the current
-  directory, or else fetches just those two commits into the cache. Line links
-  open in the pull request's diff on GitHub.
-- Without a pull request, name the commits: `--repo PATH --base REV --head
-  REV`. Adding `--pr NUMBER` still points line links at that pull request.
-- `--codeql` defaults to `$CODEQL`, then `codeql` on `PATH`.
-- Snapshots and databases are cached per commit in `~/.cache/cgdiff` (set with
-  `--cache` or `$CGDIFF_CACHE`), so a later diff against the same base reuses
-  them. Building one database for a Temporal SDK takes from 5 seconds
-  (TypeScript) to about two minutes (Rust).
-- Output goes to a directory under the system's temporary directory, named
-  after the repository and pull request (set it with `--out`): `viewer.html`,
-  `diff.json` (the data it draws), and `AGENTS.md` and `walkthrough.js` for a
-  walkthrough. A walkthrough is kept when cgdiff runs again for the same
-  commits. `viewer.html` embeds the absolute paths of the cache and the
-  checkout, for links that open lines in Zed, so check it before sharing.
-- Run cgdiff's own tests with `python3 -m unittest`.
+Start a new session to load it. To update it, run `claude plugin update
+cgdiff@cgdiff` or turn on auto-update for the marketplace in `/plugin`; in
+Codex, run `codex plugin marketplace upgrade cgdiff`.
+
+## Use
+
+In Claude Code, run the skill with a pull request's URL:
+
+```
+/cgdiff:walkthrough https://github.com/temporalio/sdk-go/pull/2955
+```
+
+In Codex, pick `cgdiff:walkthrough` from `/skills`. In either, you can also
+just ask for a walkthrough of a pull request, or for its call graph alone.
+
+The agent runs cgdiff, writes the walkthrough and opens the page in your
+browser. Most of cgdiff's time goes to building a CodeQL database of each
+side, which for a Temporal SDK takes from 5 seconds (TypeScript) to about two
+minutes (Rust). Later runs reuse the databases of commits they have seen. Run
+it from a clone of the repository to skip fetching the commits.
+
+In the page, click a function to see its diff. The map icon in the bar on the
+left opens the walkthrough, with Prev and Next buttons. The `?` at the top
+right lists the shortcuts that aren't obvious: type anywhere to search, hold
+Shift to hide added calls, and so on. Ask the agent anything else in the same
+session.
+
+cgdiff draws one language per pull request: the one most of the changed
+source files are in. If others changed too, the agent says so, and can draw
+one of those instead.
+
+In Claude Code, the skill pre-approves its own cgdiff command for the turn
+that runs it. Reading the results and writing the walkthrough go through your
+usual permissions. Codex's default sandbox has no network and can't write to
+`~/.cache`, so the agent asks to run cgdiff outside it.
 
 ## How it works
 
@@ -76,15 +97,17 @@ pages, with Prev and Next buttons.
 4. **Diff.** Functions are matched by qualified name, never by line. A
    function whose body overlaps a changed line is modified. A removed and an
    added overload with the same name are paired as a signature change.
-5. **Draw** the changes, with up to three unchanged callers each
-   (`--context-callers`), grouped by package. Each function's source is
-   embedded from both revisions. Tests are hidden until asked for, and an
-   unchanged function is hidden whenever the view leaves it connected to no
-   change.
+5. **Draw** the changes, with up to three unchanged callers each, grouped by
+   package. Each function's source is embedded from both revisions. Tests are
+   hidden until asked for, and an unchanged function is hidden whenever the
+   view leaves it connected to no change.
 6. **Trace to the public API.** cgdiff walks callers back from each change,
    following an interface method to its implementations. It stops at public
    functions and skips tests. Each public function it reaches keeps its
    shortest chain, which the viewer shows on request.
+7. **Walk through.** The agent reads the pull request's description and
+   `diff.json`, the data the page draws, and writes the walkthrough as
+   `AGENTS.md` in the output directory describes.
 
 What counts as public:
 
@@ -98,11 +121,26 @@ What counts as public:
 | Ruby | Public methods and `initialize`, outside `Internal` namespaces and YARD `@api private` |
 | Rust | `pub` items that other crates can reach from a library crate's root, directly or through `pub use`, `pub` methods of those types, and trait implementations for them |
 
-## Network use
+## What it reads, writes and downloads
 
-cgdiff reads revisions from the local repository and never fetches them.
+cgdiff never builds or runs the repository's code. It reads the pull
+request's commits from the current directory's repository if that has them,
+without touching its worktrees, and otherwise fetches just those two commits.
+
+It writes:
+
+- `~/.cache/cgdiff` (or `$CGDIFF_CACHE`): a snapshot and a CodeQL database
+  per commit, the fetched commits, and Java and C# dependencies. It can grow
+  to several gigabytes, and you can delete it at any time.
+- A directory under the system's temporary directory, named after the
+  repository and pull request: `viewer.html`, `diff.json` (the data it
+  draws), and `AGENTS.md` and `walkthrough.js` for the walkthrough. Running
+  the skill again on the same commits keeps the walkthrough. `viewer.html`
+  embeds the absolute paths of the cache and the checkout, for links that
+  open lines in Zed, so check it before sharing.
+
 Python, TypeScript and Ruby extraction use no network, and CodeQL's libraries
-ship in the bundle.
+ship in the bundle. Otherwise:
 
 | What | When | How much |
 |---|---|---|
@@ -110,8 +148,8 @@ ship in the bundle.
 | C# packages (nuget.org) | Each C# database | About 1.5 GB for sdk-dotnet the first time, kept in `<cache>/csharp/deps`. Later builds check nuget.org and download only new packages. |
 | Rust crates (crates.io) | Only for crates missing from Cargo's cache | The workspace's dependencies, into `~/.cargo/registry`, as `cargo fetch` would. Nothing on a machine that has built the repository. |
 | Go modules (module proxy) | Only for modules missing from the module cache | Nothing on a machine that has built the repository. Go may also download a newer toolchain if `go.mod` asks for one. |
-| Pull request (GitHub API) | Each run with `--pr` | With a URL, two requests for the title and commits; with a number, one for the title unless `--title` is set. They go through the `gh` CLI if it is signed in, otherwise to the REST API without credentials. |
-| Pull request commits (GitHub) | A `--pr` URL whose commits aren't local or cached | The two commits, without history, into `<cache>/repos` |
+| Pull request (GitHub API) | Each run | Two requests, for the title and the commits, through the `gh` CLI if it is signed in, otherwise to the REST API without credentials. The agent also reads the pull request's description. |
+| Pull request commits (GitHub) | When the current directory's repository doesn't have them and they aren't cached | The two commits, without history, into `<cache>/repos` |
 | Viewer scripts (cdn.jsdelivr.net) | Each time `viewer.html` is opened | Cytoscape, ELK and highlight.js at pinned versions, about 510 KB compressed, cached by the browser. With a walkthrough, also marked and DOMPurify, about 17 KB, to render its Markdown. |
 
 ## Limitations
@@ -143,8 +181,15 @@ ship in the bundle.
   rewrites. Calls that a macro from another crate expands to (`info!`,
   `select!`) are left out, but calls in its arguments are kept.
 - Generated code, tooling and nested modules are excluded per language (see
-  `cgdiff/languages.py`; add more with `--exclude`).
+  `cgdiff/languages.py`).
 - GitHub's pull request page has anchors only for the lines its diff shows, so
   links to other lines open the file at the commit.
 - CodeQL 2.27's Go extractor crashes on generic blank functions
   (`func _[T any]()`), so cgdiff renames them in the snapshot first.
+
+## Development
+
+- `python3 -m unittest` runs cgdiff's tests.
+- `claude --plugin-dir .` loads your checkout as the plugin for one session.
+- [docs/cli.md](docs/cli.md) covers running cgdiff without an agent, and
+  having other agents write walkthroughs.
