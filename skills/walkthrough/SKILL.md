@@ -60,5 +60,5 @@ Read the pull request's title and description as well, with `gh pr view
 Open `viewer.html` from the output directory in the browser (`open` on macOS,
 `xdg-open` on Linux) and give the user its path, with a summary of the change
 in two or three sentences. If the page was already open, they need to reload
-it. Tell them that clicking a function shows its diff, that the map icon in
+it, which the `r` key does. Tell them that clicking a function shows its diff, that the map icon in
 the bar on the left opens the walkthrough, and that `?` lists the shortcuts.

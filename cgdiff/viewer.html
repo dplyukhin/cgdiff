@@ -5,9 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cgdiff</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#9198a1);--rule:light-dark(#d1d9e0,#3d444d);--panel:light-dark(#f6f8fa,#151b23);--bar:light-dark(#eef1f4,#010409);--group:light-dark(#f6f8fa,#1b222c);--edge:light-dark(#8c959f,#6e7681);--hover:light-dark(#eaeef2,#262c36);--hit:#0969da;--line:light-dark(rgb(9 105 218 / .10),rgb(56 139 253 / .20));--cur:light-dark(rgb(9 105 218 / .20),rgb(56 139 253 / .36));--del:light-dark(#ffebe9,rgb(248 81 73 / .18));--add:light-dark(#dafbe1,rgb(46 160 67 / .18));--delw:light-dark(#ffcecb,rgb(248 81 73 / .42));--addw:light-dark(#aceebb,rgb(46 160 67 / .42));--none:light-dark(#eef1f4,#1b2028);
-  /* Syntax colours, after GitHub's light and dark themes. */
-  --tk-keyword:light-dark(#cf222e,#ff7b72);--tk-string:light-dark(#0a3069,#a5d6ff);--tk-comment:light-dark(#59636e,#8b949e);--tk-number:light-dark(#0550ae,#79c0ff);--tk-func:light-dark(#8250df,#d2a8ff);--tk-type:light-dark(#953800,#ffa657)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#22272e);--ink:light-dark(#1f2328,#adbac7);--mute:light-dark(#59636e,#768390);--rule:light-dark(#d1d9e0,#444c56);--panel:light-dark(#f6f8fa,#2d333b);--bar:light-dark(#eef1f4,#1c2128);--group:light-dark(#f6f8fa,#1c2128);--edge:light-dark(#8c959f,#636e7b);--hover:light-dark(#eaeef2,#373e47);--hit:light-dark(#0969da,#4184e4);--line:light-dark(rgb(9 105 218 / .10),rgb(65 132 228 / .16));--cur:light-dark(rgb(9 105 218 / .20),rgb(65 132 228 / .30));--del:light-dark(#ffebe9,rgb(229 83 75 / .15));--add:light-dark(#dafbe1,rgb(70 149 74 / .15));--delw:light-dark(#ffcecb,rgb(229 83 75 / .36));--addw:light-dark(#aceebb,rgb(70 149 74 / .36));--none:light-dark(#eef1f4,#282d34);
+  /* Functions by status: fill, border, text and the public API's ring; and
+     calls by kind. Dark mode is dimmed, after GitHub's Dark Dimmed, with
+     tinted fills. Its added leans teal and its removed is darker, so the two
+     stay apart for colour-blind readers, and removed ones are dashed. */
+  --fn-added:light-dark(#1a7f37,#226a58);--fn-added-line:light-dark(#116329,#3fb59b);--fn-added-ink:light-dark(#ffffff,#d2f4e8);--fn-added-ring:var(--fn-added-line);
+  --fn-removed:light-dark(#c92a2a,#5a2629);--fn-removed-line:light-dark(#82071e,#e5534b);--fn-removed-ink:light-dark(#ffffff,#ffd8d3);--fn-removed-ring:var(--fn-removed-line);
+  --fn-modified:light-dark(#fff3bf,#6b5a2a);--fn-modified-line:light-dark(#e67700,#c69026);--fn-modified-ink:light-dark(#1f2328,#f3e3b5);--fn-modified-ring:var(--fn-modified-line);
+  --fn-context:light-dark(#f1f3f5,#2d333b);--fn-context-line:light-dark(#adb5bd,#545d68);--fn-context-ink:light-dark(#495057,#adbac7);--fn-context-ring:light-dark(#6e7781,#768390);
+  --call-added:light-dark(#1a7f37,#3fb59b);--call-removed:light-dark(#c92a2a,#e5534b);
+  /* Syntax colours, after GitHub's light and Dark Dimmed themes. */
+  --tk-keyword:light-dark(#cf222e,#f47067);--tk-string:light-dark(#0a3069,#96d0ff);--tk-comment:light-dark(#59636e,#768390);--tk-number:light-dark(#0550ae,#6cb6ff);--tk-func:light-dark(#8250df,#dcbdfb);--tk-type:light-dark(#953800,#f69d50)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -40,8 +49,10 @@ main{flex:1;min-height:0;display:flex}
 #side-grip:hover,#side-grip.active,#side-grip:focus-visible{background:var(--rule);outline:none}
 #side-grip[hidden]{display:none}
 #settings{margin-top:10px;border-top:1px solid var(--rule)}
-/* Walkthrough pages: Markdown that an agent wrote, with Prev and Next below. */
-#walk-body{padding:2px 14px 4px;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
+/* Walkthrough pages: Markdown that an agent wrote, with Prev and Next kept
+   at the bottom of the side bar, however long the page. */
+#walk{display:flex;flex-direction:column;min-height:100%}
+#walk-body{flex:1 0 auto;padding:2px 14px 4px;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
 #walk-body.plain{white-space:pre-wrap}
 #walk-body>:first-child{margin-top:4px}
 #walk-body h1,#walk-body h2,#walk-body h3,#walk-body h4{margin:14px 0 6px;font-size:14px;line-height:1.3}
@@ -57,7 +68,7 @@ main{flex:1;min-height:0;display:flex}
 #walk-body table{border-collapse:collapse}
 #walk-body th,#walk-body td{padding:3px 6px;border:1px solid var(--rule)}
 #walk-body img{max-width:100%}
-#walk-body .error{color:light-dark(#c92a2a,#ff7b72)}
+#walk-body .error{color:light-dark(#c92a2a,#f47067)}
 #walk-note{margin:6px 14px 0;color:var(--mute);font-size:12px}
 #walk-note div+div{margin-top:4px}
 #walk-note button,#walk-nav button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:3px 10px}
@@ -106,12 +117,12 @@ dialog .close{width:28px;height:28px;padding:0;border:0;border-radius:4px;backgr
 dialog .close:hover{background:var(--hover);color:var(--ink)}
 #usage-body{max-height:min(75vh,720px);overflow:auto;padding:4px 18px 18px}
 dialog h3{margin:14px 0 6px;color:var(--mute);font:600 11px system-ui,-apple-system,sans-serif;text-transform:uppercase;letter-spacing:.04em}
-dialog dl{display:grid;grid-template-columns:minmax(max-content,8em) 1fr;gap:6px 18px;margin:0;font-size:13px}
+dialog dl{display:grid;grid-template-columns:minmax(max-content,9em) 1fr;gap:6px 18px;margin:0;font-size:13px}
 dialog dt{white-space:nowrap}
 dialog dd{margin:0}
 #usage-body p{margin:0;font-size:13px}
 kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;background:var(--panel);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
-#tip{position:fixed;z-index:10;display:flex;flex-direction:column;max-width:min(560px,94vw);max-height:min(65vh,600px);background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .18);font-size:13px;overflow:hidden}
+#tip{position:fixed;z-index:10;display:flex;flex-direction:column;max-width:min(560px,94vw);background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .18);font-size:13px;overflow:hidden}
 #tip.wide{max-width:none}
 #tip .head{padding:8px 36px 8px 10px}
 #tip .body{min-height:0;overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--rule)}
@@ -120,11 +131,14 @@ kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-botto
 #tip .dim{color:var(--mute);overflow-wrap:anywhere}
 #tip .close{position:absolute;top:6px;right:12px;width:24px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--mute);font-size:18px;line-height:1}
 #tip .close:hover{background:var(--hover);color:var(--ink)}
-/* Drag either side of a source card to resize it. */
-#tip .grip{position:absolute;top:0;bottom:0;width:6px;cursor:ew-resize;touch-action:none;z-index:2}
+/* Drag either side of a source card, or its edge away from its function, to resize it. */
+#tip .grip{position:absolute;touch-action:none;z-index:2}
 #tip .grip:hover,#tip .grip.active{background:var(--rule)}
+#tip .grip.l,#tip .grip.r{top:0;bottom:0;width:6px;cursor:ew-resize}
 #tip .grip.l{left:0}
 #tip .grip.r{right:0}
+#tip .grip.v{left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
+#tip.above .grip.v{top:0;bottom:auto}
 /* Links for one line; fixed, so the card's overflow does not clip them. */
 #lnk{position:fixed;z-index:3;display:flex;gap:2px;padding:3px;background:var(--bg);border:1px solid var(--rule);border-radius:6px;box-shadow:0 2px 8px rgb(0 0 0 / .2)}
 #lnk a,#lnk button{display:grid;place-items:center;width:24px;height:22px;padding:0;border:0;border-radius:4px;background:none;color:var(--ink)}
@@ -188,18 +202,18 @@ kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-botto
       <div class="panel-head"><span class="gl">View</span></div>
       <div class="section">
         <h3>Functions</h3>
-        <label class="opt"><input type="checkbox" data-status="added" checked><i class="sw" style="background:#1a7f37;border-color:#116329"></i>added</label>
-        <label class="opt"><input type="checkbox" data-status="removed" checked><i class="sw" style="background:#c92a2a;border-color:#82071e;border-style:dashed"></i>removed</label>
-        <label class="opt"><input type="checkbox" data-status="modified" checked><i class="sw" style="background:#fff3bf;border-color:#e67700"></i>body changed</label>
-        <label class="opt"><input type="checkbox" data-status="context" checked><i class="sw" style="background:#f1f3f5;border-color:#adb5bd"></i>unchanged</label>
+        <label class="opt"><input type="checkbox" data-status="added" checked><i class="sw" style="background:var(--fn-added);border-color:var(--fn-added-line)"></i>added</label>
+        <label class="opt"><input type="checkbox" data-status="removed" checked><i class="sw" style="background:var(--fn-removed);border-color:var(--fn-removed-line);border-style:dashed"></i>removed</label>
+        <label class="opt"><input type="checkbox" data-status="modified" checked><i class="sw" style="background:var(--fn-modified);border-color:var(--fn-modified-line)"></i>body changed</label>
+        <label class="opt"><input type="checkbox" data-status="context" checked><i class="sw" style="background:var(--fn-context);border-color:var(--fn-context-line)"></i>unchanged</label>
         <label class="opt"><input type="checkbox" id="external" checked>external</label>
         <label class="opt" id="tests-label"><input type="checkbox" id="tests">tests <span id="tests-count"></span></label>
         <label class="opt"><input type="checkbox" id="show-done">checked off</label>
       </div>
       <div class="section">
         <h3>Calls</h3>
-        <label class="opt"><input type="checkbox" data-kind="added" checked><i class="ln" style="border-color:#1a7f37"></i>new</label>
-        <label class="opt"><input type="checkbox" data-kind="removed" checked><i class="ln" style="border-top-style:dashed;border-color:#c92a2a"></i>removed</label>
+        <label class="opt"><input type="checkbox" data-kind="added" checked><i class="ln" style="border-color:var(--call-added)"></i>new</label>
+        <label class="opt"><input type="checkbox" data-kind="removed" checked><i class="ln" style="border-top-style:dashed;border-color:var(--call-removed)"></i>removed</label>
         <label class="opt"><input type="checkbox" id="straight">straight lines</label>
         <p class="hint">Off: calls are routed around functions, and calls that leave or reach a function share one line there.</p>
       </div>
@@ -261,17 +275,14 @@ kbd{display:inline-block;padding:0 5px;border:1px solid var(--rule);border-botto
 {
 const DATA = __CGDIFF_DATA__;
 
-// Added and removed use their arrows' colours, deep enough for white text
-// (at least 4.5:1), so they stay distinct for colour-blind readers.
+// Each status's colours are the --fn-<status> variables in the style sheet.
 const STATUS = {
-  added: {fill: '#1a7f37', border: '#116329', ink: '#ffffff', ring: '#116329', text: 'added'},
-  removed: {fill: '#c92a2a', border: '#82071e', ink: '#ffffff', ring: '#82071e', text: 'removed'},
-  modified: {fill: '#fff3bf', border: '#e67700', ink: '#1f2328', ring: '#e67700', text: 'body changed'},
-  context: {fill: '#f1f3f5', border: '#adb5bd', ink: '#495057', ring: '#6e7781', text: 'unchanged'},
+  added: {text: 'added'}, removed: {text: 'removed'},
+  modified: {text: 'body changed'}, context: {text: 'unchanged'},
 };
-const EDGE_COLOR = {added: '#1a7f37', removed: '#c92a2a'};
-const MIN_CARD_WIDTH = 360;
+const MIN_CARD_WIDTH = 360, MIN_CARD_HEIGHT = 160;
 const WIDTH_KEY = 'cgdiff.cardWidth';
+const HEIGHT_KEY = 'cgdiff.cardHeight';
 const TRACKPAD_KEY = 'cgdiff.trackpad';
 const STRAIGHT_KEY = 'cgdiff.straight';
 const DONE_KEY = `cgdiff.done.${DATA.meta.base}..${DATA.meta.head}`;
@@ -282,7 +293,13 @@ const BOX = 12, BOX_INSET = 5, BOX_ROOM = 16, GROUP_BOX_INSET = 2;
 const GROUP_FONT = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
 // A short wait before hovering fades the graph, so sweeping the pointer
 // across it does not flash.
-const FADE_DELAY = 20;
+const FADE_DELAY = 80;
+// How long Shift is held on its own before the graph shows the change's
+// before or after; quicker, it is part of a Shift-click or Shift+key.
+const HOLD_DELAY = 250;
+// Center goes no closer in than this, where source is easy to read; for a
+// single function, no closer than ONE_ZOOM, so its neighbours show too.
+const MAX_CENTER_ZOOM = 1.2, ONE_ZOOM = 0.9;
 // Wheel zoom per pixel of travel. Pinches arrive in much smaller steps than
 // wheel notches; the cap keeps Ctrl plus a mouse wheel from leaping.
 const ZOOM_PER_PX = 0.002, PINCH_PER_PX = 0.01, MAX_ZOOM_STEP = 0.3;
@@ -501,7 +518,7 @@ function start() {
     };
     const bg = channels('--bg');
     const pale = c => `rgb(${channels(c).map((v, i) => Math.round(bg[i] + (v - bg[i]) * 0.15)).join(',')})`;
-    const PALE = {added: pale(EDGE_COLOR.added), removed: pale(EDGE_COLOR.removed), other: pale('--edge')};
+    const PALE = {added: pale('--call-added'), removed: pale('--call-removed'), other: pale('--edge')};
     const paleEdge = e => PALE[e.data('kind')] || PALE.other;
     return [
       {selector: 'node[!group]', style: {
@@ -513,12 +530,16 @@ function start() {
         'background-width': BOX, 'background-height': BOX, 'background-fit': 'none',
         'background-position-x': '100%', 'background-position-y': '0%',
         'background-offset-x': -BOX_INSET, 'background-offset-y': BOX_INSET, 'background-clip': 'none'}},
-      ...Object.entries(STATUS).flatMap(([k, v]) => [
-        {selector: `node[status="${k}"]`, style: {
-          'background-color': v.fill, 'border-color': v.border, 'color': v.ink, 'outline-color': v.ring}},
-        {selector: `node[status="${k}"][!done]`, style: {'background-image': boxIcon(v.ink)}},
-        {selector: `node[status="${k}"][?done]`, style: {'background-image': boxIcon(v.ink, v.fill)}},
-      ]),
+      ...Object.keys(STATUS).flatMap(k => {
+        const fill = css(`--fn-${k}`), ink = css(`--fn-${k}-ink`);
+        return [
+          {selector: `node[status="${k}"]`, style: {
+            'background-color': fill, 'border-color': css(`--fn-${k}-line`), 'color': ink,
+            'outline-color': css(`--fn-${k}-ring`)}},
+          {selector: `node[status="${k}"][!done]`, style: {'background-image': boxIcon(ink)}},
+          {selector: `node[status="${k}"][?done]`, style: {'background-image': boxIcon(ink, fill)}},
+        ];
+      }),
       {selector: 'node[status="removed"]', style: {'border-style': 'dashed'}},
       // A second ring outside the border marks the public API.
       {selector: 'node[?public]', style: {'outline-width': 1.5, 'outline-offset': 2}},
@@ -543,10 +564,10 @@ function start() {
         'segment-weights': e => e.data('route').weights, 'segment-distances': e => e.data('route').distances,
         'source-endpoint': e => e.data('route').source, 'target-endpoint': e => e.data('route').target}},
       {selector: 'edge[kind="added"]', style: {
-        'width': 3, 'line-color': EDGE_COLOR.added, 'target-arrow-color': EDGE_COLOR.added}},
+        'width': 3, 'line-color': css('--call-added'), 'target-arrow-color': css('--call-added')}},
       {selector: 'edge[kind="removed"]', style: {
-        'width': 2.5, 'line-style': 'dashed', 'line-color': EDGE_COLOR.removed,
-        'target-arrow-color': EDGE_COLOR.removed}},
+        'width': 2.5, 'line-style': 'dashed', 'line-color': css('--call-removed'),
+        'target-arrow-color': css('--call-removed')}},
       {selector: 'edge[kind="dispatch"]', style: {'line-style': 'dotted', 'target-arrow-fill': 'hollow'}},
       // A blue halo marks the cursor, and only the cursor.
       {selector: 'node.cursor', style: {
@@ -562,7 +583,7 @@ function start() {
       {selector: 'edge.faded, edge.unreached, edge.offfile, edge.outside', style: {
         'opacity': 1, 'line-color': paleEdge, 'target-arrow-color': paleEdge}},
       {selector: 'node.cursor.faded, node.cursor.unreached, node.cursor.offfile', style: {'underlay-opacity': 0.15}},
-      // Calls of the kind hidden while Shift, or Cmd/Ctrl+Shift, is held.
+      // What holding Shift, or Cmd/Ctrl+Shift, hides.
       {selector: '.held', style: {'display': 'none'}},
       {selector: '.hidden', style: {'display': 'none'}},
     ];
@@ -948,6 +969,7 @@ function start() {
     e.preventDefault();
     e.stopPropagation();
     if (e.type !== 'wheel') return; // legacy duplicates of the same scroll
+    if (e.shiftKey) spoilHold();
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? pane.clientHeight : 1;
     let dx = e.deltaX * unit, dy = e.deltaY * unit;
     if (trackpad ? e.ctrlKey : !e.ctrlKey) {
@@ -966,15 +988,16 @@ function start() {
     pane.parentElement.addEventListener(type, onWheel, {capture: true, passive: false});
   }
 
-  // Centers the functions, no closer in than 1.2, where source is easy to
-  // read. The container can change size without a window resize (the header
-  // rewrapping, a split pane), so measure it again first.
+  // Centers the functions, no closer in than MAX_CENTER_ZOOM, or ONE_ZOOM
+  // for one. The container can change size without a window resize (the
+  // header rewrapping, a split pane), so measure it again first.
   function zoomTo(eles, pad = 60) {
     if (eles.empty()) return;
     cy.resize();
     cy.stop(true, true);
     const bb = eles.boundingBox(), w = cy.width(), h = cy.height();
-    const zoom = clamp(Math.min(1.2, (w - 2 * pad) / bb.w, (h - 2 * pad) / bb.h), cy.minZoom(), cy.maxZoom());
+    const most = eles.length === 1 ? ONE_ZOOM : MAX_CENTER_ZOOM;
+    const zoom = clamp(Math.min(most, (w - 2 * pad) / bb.w, (h - 2 * pad) / bb.h), cy.minZoom(), cy.maxZoom());
     cy.animate({zoom, pan: {x: w / 2 - zoom * (bb.x1 + bb.w / 2), y: h / 2 - zoom * (bb.y1 + bb.h / 2)},
                 duration: 250});
   }
@@ -982,14 +1005,17 @@ function start() {
     const p = picked(), c = cursorNode();
     if (p.nonempty()) zoomTo(p); else if (c) zoomTo(c); else zoomTo(visible(), 30);
   }
+  // How far to move a span, from lo to hi, the least distance into the
+  // range from m1 to size - m2; centred when it does not fit.
+  const shift = (lo, hi, size, m1, m2) => hi - lo > size - m1 - m2 ? (m1 + size - m2) / 2 - (lo + hi) / 2
+    : lo < m1 ? m1 - lo : hi > size - m2 ? size - m2 - hi : 0;
+  const REVEAL_MARGIN = 40;
   // Pans the least distance that shows the node, clear of the pane's edges
   // and of the toolbar along its bottom.
   function reveal(node) {
     cy.stop(true, true);
-    const m = 40, bottom = 64;
+    const m = REVEAL_MARGIN, bottom = 64;
     const bb = node.renderedBoundingBox({includeLabels: false, includeOverlays: false, includeUnderlays: false});
-    const shift = (lo, hi, size, m1, m2) => hi - lo > size - m1 - m2 ? (m1 + size - m2) / 2 - (lo + hi) / 2
-      : lo < m1 ? m1 - lo : hi > size - m2 ? size - m2 - hi : 0;
     const dx = shift(bb.x1, bb.x2, cy.width(), m, m), dy = shift(bb.y1, bb.y2, cy.height(), m, bottom);
     if (dx || dy) cy.animate({panBy: {x: dx, y: dy}, duration: 150});
   }
@@ -1358,14 +1384,20 @@ function start() {
     return scroller;
   }
 
-  // Source cards share one width, which dragging either side changes. It is
-  // remembered for later cards and, where storage is allowed, later visits.
-  // A card showing one column of source (an added, removed or unchanged
-  // function) is half as wide as a side-by-side diff.
+  // Source cards share one width, which dragging either side changes, and
+  // one height, which dragging the edge away from the function changes. Both
+  // are remembered for later cards and, where storage is allowed, later
+  // visits. A card showing one column of source (an added, removed or
+  // unchanged function) is half as wide as a side-by-side diff. Until the
+  // height is dragged, a card is as tall as its source, up to 65% of the
+  // window or 600 pixels.
   const DEFAULT_CARD_WIDTH = 1000;
   let cardWidth = Number(store.get(WIDTH_KEY)) || DEFAULT_CARD_WIDTH;
+  let cardHeight = Number(store.get(HEIGHT_KEY)) || 0;
+  const cardLimit = () => cardHeight || Math.min(innerHeight * 0.65, 600);
   let cardScale = 1;
-  const fitWidth = w => Math.max(MIN_CARD_WIDTH, Math.min(w, innerWidth - 8));
+  // No wider than the graph pane, so it stays clear of the side bar.
+  const fitWidth = w => Math.max(MIN_CARD_WIDTH, Math.min(w, pane.getBoundingClientRect().width - 8));
   let resizing = false;
 
   function grip(side) {
@@ -1378,15 +1410,20 @@ function start() {
       g.classList.add('active');
       resizing = true;
       hideLinks();
-      const box = tip.getBoundingClientRect();
-      const startX = e.clientX;
+      const box = tip.getBoundingClientRect(), paneLeft = pane.getBoundingClientRect().left;
+      const above = tip.classList.contains('above');
+      const startX = e.clientX, startY = e.clientY;
       const move = ev => {
-        const dx = ev.clientX - startX;
-        // The opposite edge stays put, and the card stays on screen.
-        if (side === 'r') {
+        const dx = ev.clientX - startX, dy = ev.clientY - startY;
+        // The opposite edge stays put, and the card stays on screen, clear
+        // of the side bar.
+        if (side === 'v') {
+          cardHeight = Math.max(MIN_CARD_HEIGHT, box.height + (above ? -dy : dy));
+          placeShown();
+        } else if (side === 'r') {
           tip.style.width = Math.max(MIN_CARD_WIDTH, Math.min(box.width + dx, innerWidth - box.left - 4)) + 'px';
         } else {
-          const w = Math.max(MIN_CARD_WIDTH, Math.min(box.width - dx, box.right - 4));
+          const w = Math.max(MIN_CARD_WIDTH, Math.min(box.width - dx, box.right - paneLeft - 4));
           tip.style.width = w + 'px';
           tip.style.left = box.right - w + 'px';
         }
@@ -1395,42 +1432,80 @@ function start() {
         g.removeEventListener('pointermove', move);
         g.classList.remove('active');
         resizing = false;
-        cardWidth = tip.getBoundingClientRect().width / cardScale;
-        store.set(WIDTH_KEY, String(Math.round(cardWidth)));
+        if (side === 'v') {
+          store.set(HEIGHT_KEY, String(Math.round(cardHeight)));
+        } else {
+          cardWidth = tip.getBoundingClientRect().width / cardScale;
+          store.set(WIDTH_KEY, String(Math.round(cardWidth)));
+        }
       };
       g.addEventListener('pointermove', move);
       g.addEventListener('lostpointercapture', done, {once: true});
     });
     g.addEventListener('dblclick', () => {
+      if (side === 'v') {
+        cardHeight = 0;
+        store.remove(HEIGHT_KEY);
+        return placeShown();
+      }
       cardWidth = DEFAULT_CARD_WIDTH;
       store.remove(WIDTH_KEY);
       const box = tip.getBoundingClientRect();
       const w = fitWidth(cardWidth * cardScale);
       tip.style.width = w + 'px';
-      if (side === 'l') tip.style.left = Math.max(4, box.right - w) + 'px';
+      if (side === 'l') tip.style.left = Math.max(pane.getBoundingClientRect().left + 4, box.right - w) + 'px';
     });
     return g;
   }
 
-  // Under the node, centred on it. Only a node near the bottom of the window,
-  // with more room above it, gets its card above. The card shrinks to fit,
-  // and stays below the header when its node is panned out of view.
-  const MIN_ROOM = 240;
+  // Under the node, centred on it, and clear of the side bar. Only a node
+  // near the bottom of the window, with more room above it, gets its card
+  // above; opening a card pans the graph to make room under its node first
+  // (see makeRoom). The card shrinks to fit, and stays below the header when
+  // its node is panned out of view.
+  const MIN_ROOM = 240, CARD_GAP = 8, CARD_EDGE = 4;
+  // The card stays under its node while the pan to make room runs, until
+  // this time; while its height is dragged, it keeps to its side.
+  let keepBelowUntil = 0;
   function place(node) {
-    const gap = 8, edge = 4;
     const box = pane.getBoundingClientRect();
     const bb = node.renderedBoundingBox({includeLabels: false, includeOverlays: false});
     const top = box.top + bb.y1, bottom = box.top + bb.y2, middle = box.left + (bb.x1 + bb.x2) / 2;
-    tip.style.maxHeight = '';
+    tip.style.maxHeight = cardLimit() + 'px';
     const w = tip.offsetWidth, natural = tip.offsetHeight;
-    const ceiling = box.top + edge, floor = innerHeight - edge;
-    const belowTop = Math.max(ceiling, bottom + gap), aboveBottom = Math.min(floor, top - gap);
+    const ceiling = box.top + CARD_EDGE, floor = innerHeight - CARD_EDGE;
+    const belowTop = Math.max(ceiling, bottom + CARD_GAP), aboveBottom = Math.min(floor, top - CARD_GAP);
     const below = floor - belowTop, above = aboveBottom - ceiling;
-    const down = natural <= below || below >= MIN_ROOM || below >= above;
+    const down = resizing ? !tip.classList.contains('above')
+      : performance.now() < keepBelowUntil || natural <= below || below >= MIN_ROOM || below >= above;
     const h = Math.min(natural, Math.max(0, down ? below : above));
     if (h < natural) tip.style.maxHeight = h + 'px';
-    tip.style.left = clamp(middle - w / 2, edge, innerWidth - w - edge) + 'px';
+    tip.classList.toggle('above', !down);
+    tip.style.left = clamp(middle - w / 2, box.left + CARD_EDGE, innerWidth - w - CARD_EDGE) + 'px';
     tip.style.top = (down ? belowTop : aboveBottom - h) + 'px';
+  }
+  function placeShown() {
+    const n = shownId && cy.getElementById(shownId);
+    if (!tip.hidden && n && n.nonempty()) place(n);
+  }
+  // Pans the graph, as a card opens, so the whole card fits under its node
+  // and the node is in view; when the card is too tall for that, the node
+  // goes to the top.
+  function makeRoom(node) {
+    cy.stop(true, true);
+    const m = REVEAL_MARGIN, box = pane.getBoundingClientRect();
+    tip.style.maxHeight = cardLimit() + 'px';
+    const want = tip.offsetHeight;
+    // As place() measures it, halo included.
+    const bb = node.renderedBoundingBox({includeLabels: false, includeOverlays: false});
+    const floor = innerHeight - CARD_EDGE - box.top; // in the pane's coordinates
+    const least = m - bb.y1, most = floor - (bb.y2 + CARD_GAP + want);
+    const dx = shift(bb.x1, bb.x2, cy.width(), m, m), dy = least > most ? least : clamp(0, least, most);
+    if (dx || dy) {
+      keepBelowUntil = performance.now() + 250;
+      cy.animate({panBy: {x: dx, y: dy}, duration: 150});
+    }
+    place(node);
   }
 
   let shownId = null;
@@ -1447,11 +1522,11 @@ function start() {
     const code = node.data('code');
     cardScale = code && code.rows && code.old && code.new ? 1 : 0.5;
     hideLinks();
-    tip.replaceChildren(...parts, ...(wide ? [grip('l'), grip('r')] : []), lnk);
+    tip.replaceChildren(...parts, ...(wide ? [grip('l'), grip('r'), grip('v')] : []), lnk);
     tip.classList.toggle('wide', wide);
     tip.style.width = wide ? fitWidth(cardWidth * cardScale) + 'px' : '';
     tip.hidden = false;
-    place(node);
+    makeRoom(node);
     // Open at the first change rather than at the signature.
     const scroller = tip.querySelector('.body');
     const first = tip.querySelector('tr.chg');
@@ -1501,10 +1576,9 @@ function start() {
     if (!h || h.data('group')) pane.style.cursor = groupBoxAt(evt.position) ? 'pointer' : '';
   });
 
-  // Line links appear just above the pointer on the hovered line, so moving
-  // straight up reaches them, and stay while the pointer is on the line or on
-  // them. They catch up when the pointer rests further along the line.
-  let linkTimer = 0, restTimer = 0, anchorX = 0;
+  // Line links appear at the end of the hovered line, just above it, and
+  // stay while the pointer is on the line or on them.
+  let linkTimer = 0;
   let lit = [];
   function light(cells) {
     lit.forEach(c => c.classList.remove('hl'));
@@ -1513,7 +1587,6 @@ function start() {
   }
   function hideLinks() {
     clearTimeout(linkTimer);
-    clearTimeout(restTimer);
     lnk.hidden = true;
     light([]);
   }
@@ -1546,19 +1619,19 @@ function start() {
     return b;
   }
 
-  function placeLinks(td, x) {
-    const view = td.closest('.body').getBoundingClientRect();
-    const headRow = td.closest('table').tHead.getBoundingClientRect();
-    const line = td.getBoundingClientRect();
+  // `text` is the line's text cell, whose right edge is the end of the line.
+  function placeLinks(text) {
+    const view = text.closest('.body').getBoundingClientRect();
+    const headRow = text.closest('table').tHead.getBoundingClientRect();
+    const line = text.getBoundingClientRect();
     const w = lnk.offsetWidth, h = lnk.offsetHeight;
-    anchorX = x;
-    lnk.style.left = clamp(x - 10, view.left + 2, view.right - w - 2) + 'px';
+    lnk.style.left = clamp(line.right - w - 4, view.left + 2, view.right - w - 2) + 'px';
     // Overlapping the line's top a little, so there is no gap to cross; below
     // the line when the sticky column headings leave no room above.
     const above = line.top + 3 - h;
     lnk.style.top = (above >= headRow.bottom ? above : line.bottom - 3) + 'px';
   }
-  function showLinks(td, x) {
+  function showLinks(td) {
     clearTimeout(linkTimer);
     const {side, file} = td.dataset;
     const cells = [...td.parentElement.querySelectorAll(`td[data-side="${side}"]`)];
@@ -1578,27 +1651,14 @@ function start() {
       return a;
     }));
     lnk.hidden = false;
-    placeLinks(td, x);
+    placeLinks(cells[cells.length - 1]);
   }
   tip.addEventListener('mouseover', e => {
     if (resizing) return;
-    if (e.target.closest('#lnk')) {
-      clearTimeout(restTimer);
-      return clearTimeout(linkTimer);
-    }
+    if (e.target.closest('#lnk')) return clearTimeout(linkTimer);
     const td = e.target.closest('td[data-line]');
-    if (td) showLinks(td, e.clientX);
+    if (td) showLinks(td);
     else hideLinksSoon();
-  });
-  tip.addEventListener('mousemove', e => {
-    if (lnk.hidden || resizing || e.target.closest('#lnk')) return;
-    const td = e.target.closest('td[data-line]');
-    if (!td) return;
-    clearTimeout(restTimer);
-    const x = e.clientX;
-    restTimer = setTimeout(() => {
-      if (!lnk.hidden && lit.includes(td) && Math.abs(x - anchorX) > 16) placeLinks(td, x);
-    }, 200);
   });
   tip.addEventListener('mouseleave', hideLinksSoon);
   tip.addEventListener('scroll', hideLinks, true);
@@ -1690,6 +1750,20 @@ function start() {
     if (h) fadeFrom(h); else clearFade();
   });
 
+  // Dragging a selected function drags the rest of the selection with it.
+  let carry = null;
+  cy.on('grab', functions, evt => {
+    const n = evt.target;
+    carry = n.hasClass('picked') && picked().length > 1
+      ? {n, from: {...n.position()}, rest: picked().not(n).map(m => [m, {...m.position()}])} : null;
+  });
+  cy.on('drag', functions, evt => {
+    if (!carry || !evt.target.same(carry.n)) return;
+    const p = carry.n.position(), dx = p.x - carry.from.x, dy = p.y - carry.from.y;
+    cy.batch(() => carry.rest.forEach(([m, q]) => m.position({x: q.x + dx, y: q.y + dy})));
+  });
+  cy.on('free', functions, () => { carry = null; });
+
   // Dragged functions' calls are bent to fit a frame later, when every
   // function in the drag has moved.
   const moved = new Set();
@@ -1762,6 +1836,7 @@ function start() {
   const onScreen = n => n.renderedBoundingBox({includeLabels: false, includeOverlays: false, includeUnderlays: false});
   let banding = null;
   $('stage').addEventListener('mousedown', e => {
+    if (e.shiftKey) spoilHold();
     if (!e.shiftKey || e.button !== 0 || !pane.contains(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -1803,23 +1878,48 @@ function start() {
     if (these) act(() => pick(these, !these.every(n => n.hasClass('picked'))));
   });
 
-  // Holding Shift hides new calls, and Cmd/Ctrl+Shift removed ones; the fade
-  // while hovering follows the calls that are left.
-  let held = null;
+  // Holding Shift shows the graph before the change, hiding new functions
+  // and calls; Cmd/Ctrl+Shift shows it after, hiding removed ones. The fade
+  // while hovering follows what is left. Only Shift held on its own, for
+  // HOLD_DELAY, counts: Shift with a key, a click or a drag (Shift+J,
+  // Shift-click) hides nothing until Shift is let go and held again.
+  let held = null, wanted = null, holdTimer = 0, spoilt = false;
   function hold(kind) {
     if (kind === held) return;
     held = kind;
     cy.batch(() => {
-      cy.edges('.held').removeClass('held');
-      if (kind) cy.edges(`[kind="${kind}"]`).addClass('held');
+      cy.elements('.held').removeClass('held');
+      if (!kind) return;
+      const fns = cy.nodes(`[status="${kind}"]`);
+      fns.union(fns.connectedEdges()).union(cy.edges(`[kind="${kind}"]`)).addClass('held');
+      cy.nodes('[?group]').filter(g => g.children().not('.hidden, .held').empty()).addClass('held');
     });
     refreshFade();
   }
-  const holdKeys = e => hold(typing() || usage.open || !e.shiftKey ? null
-    : e.metaKey || e.ctrlKey ? 'removed' : 'added');
+  function wantHold(kind) {
+    if (kind === wanted) return;
+    wanted = kind;
+    clearTimeout(holdTimer);
+    // From one kind to the other is at once; from none, after the wait.
+    if (kind && !held) holdTimer = setTimeout(() => hold(kind), HOLD_DELAY);
+    else hold(kind);
+  }
+  function spoilHold() {
+    spoilt = true;
+    wantHold(null);
+  }
+  const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Fn', 'OS']);
+  function holdKeys(e) {
+    if (!e.shiftKey) spoilt = false;
+    else if (e.type === 'keydown' && !MODIFIERS.has(e.key)) spoilt = true;
+    wantHold(spoilt || typing() || usage.open || !e.shiftKey ? null : e.metaKey || e.ctrlKey ? 'removed' : 'added');
+  }
   document.addEventListener('keydown', holdKeys);
   document.addEventListener('keyup', holdKeys);
-  addEventListener('blur', () => hold(null));
+  addEventListener('blur', () => {
+    spoilt = false;
+    wantHold(null);
+  });
 
 
   // The cursor. An open card moves with it, and closes without one.
@@ -1836,10 +1936,12 @@ function start() {
       });
       cursorId = id;
     }
-    if (!tip.hidden && shownId !== id) {
+    // A card that opens pans to show its function and itself.
+    const opening = !tip.hidden && shownId !== id;
+    if (opening) {
       if (node) openCard(node); else hideCard();
     }
-    if (node && show) reveal(node);
+    if (node && show && !opening) reveal(node);
   }
   // What j and k go through: the selection, or else every function shown.
   function range() {
@@ -1874,12 +1976,47 @@ function start() {
     if (ends.empty()) say(`${c.data('short')} has no ${callers ? 'callers' : 'callees'} shown`);
     select(ends.union(c));
   }
+  // h or l again, straight after, steps through what the first press
+  // selected, as j does.
+  let hopped = null;
+  function hop(callers, again) {
+    const ids = () => picked().map(n => n.id()).sort().join(' ');
+    if (again && hopped === ids() && cursorNode()) step(1);
+    else neighbours(callers);
+    hopped = ids();
+  }
+  // Shift with h, j, k or l: the cursor to the nearest function that way on
+  // screen, in the selection if there is one. Distance across counts double,
+  // so the cursor keeps to its row or column where it can.
+  function go(dx, dy) {
+    const c = cursorNode();
+    if (!c) return step(1);
+    const box = n => n.boundingBox({includeLabels: false, includeOverlays: false, includeUnderlays: false});
+    const mid = b => ({x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2});
+    // The gap between two spans, or 0 where they overlap.
+    const gap = (a1, a2, b1, b2) => Math.max(0, b1 - a2, a1 - b2);
+    const a = box(c), am = mid(a);
+    let best = null, bestScore = Infinity;
+    for (const n of range()) {
+      if (n.same(c)) continue;
+      const b = box(n), bm = mid(b);
+      if ((dx ? (bm.x - am.x) * dx : (bm.y - am.y) * dy) < 1) continue;
+      const along = dx ? gap(a.x1, a.x2, b.x1, b.x2) : gap(a.y1, a.y2, b.y1, b.y2);
+      const across = dx ? gap(a.y1, a.y2, b.y1, b.y2) : gap(a.x1, a.x2, b.x1, b.x2);
+      const off = dx ? Math.abs(bm.y - am.y) : Math.abs(bm.x - am.x);
+      const score = along + 2 * across + 0.1 * off;
+      if (score < bestScore) [best, bestScore] = [n, score];
+    }
+    if (best) return setCursor(best, true);
+    const way = dx < 0 ? 'to the left' : dx > 0 ? 'to the right' : dy > 0 ? 'below' : 'above';
+    say(`No function ${way}${picked().nonempty() ? ' in the selection' : ''}`);
+  }
   function openCursorCard() {
     let c = cursorNode();
     if (!c) {
       c = range()[0];
       if (!c) return;
-      setCursor(c, true);
+      setCursor(c);
     }
     openCard(c);
   }
@@ -2132,6 +2269,7 @@ function start() {
     {mode: 'any', keys: ['p'], run: () => page(-1)},
     {mode: 'any', keys: ['c'], help: 'Center on the selection, else the cursor, else the whole graph', run: center},
     {mode: 'any', keys: ['o'], help: 'Organize: lay out the graph again, undoing any dragging', run: organizeStep},
+    {mode: 'any', keys: ['r'], help: 'Reload the page, to pick up a new walkthrough.js', run: () => location.reload()},
     {mode: 'any', keys: ['x'], help: 'Check off the cursor, else the selection, or uncheck them if all are checked off',
      run: checkOff},
     {mode: 'any', keys: ['v', 'x'], name: 'checked off', help: 'Show or hide checked-off functions',
@@ -2145,9 +2283,16 @@ function start() {
      help: 'Cursor to the next or previous function, in the selection if there is one, wrapping around at the ends',
      run: () => step(1)},
     {mode: 'map', keys: ['k'], repeat: true, run: () => step(-1)},
-    {mode: 'map', keys: ['h'], show: [['h'], ['l']], help: 'Select the cursor and its callers, or its callees',
-     run: () => neighbours(true)},
-    {mode: 'map', keys: ['l'], run: () => neighbours(false)},
+    {mode: 'map', keys: ['h'], show: [['h'], ['l']],
+     help: 'Select the cursor and its callers, or its callees; press it again to step through them, as j does',
+     run: again => hop(true, again)},
+    {mode: 'map', keys: ['l'], run: again => hop(false, again)},
+    {mode: 'map', keys: ['H'], show: [['H'], ['J'], ['K'], ['L']], repeat: true,
+     help: 'Cursor to the nearest function left, below, above or right, in the selection if there is one',
+     run: () => go(-1, 0)},
+    {mode: 'map', keys: ['J'], repeat: true, run: () => go(0, 1)},
+    {mode: 'map', keys: ['K'], repeat: true, run: () => go(0, -1)},
+    {mode: 'map', keys: ['L'], repeat: true, run: () => go(1, 0)},
     {mode: 'map', keys: [' '], help: "Open the cursor's source card", run: openCursorCard},
     {mode: 'map', keys: ['Escape'], help: 'Clear the cursor, else the selection', run: escape},
     {mode: 'card', keys: ['j'], show: [['j'], ['k']], repeat: true, help: 'Next or previous line', run: () => moveLine(1)},
@@ -2166,7 +2311,7 @@ function start() {
     {mode: 'card', keys: [' '], show: [[' '], ['Escape']], help: 'Close the card', run: hideCard},
     {mode: 'card', keys: ['Escape'], run: escape},
   ];
-  const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Fn', 'OS']);
+  let lastRun = null; // the command the last key ran, for h and l
   document.addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented || MODIFIERS.has(e.key)) return;
     // The help dialog closes itself on Escape.
@@ -2184,6 +2329,7 @@ function start() {
     if (mod && !e.altKey && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       stopWaiting();
+      lastRun = null;
       if (e.shiftKey) redo(); else undo();
       return;
     }
@@ -2202,7 +2348,11 @@ function start() {
     stopWaiting();
     if (exact) {
       e.preventDefault();
-      if (!e.repeat || exact.repeat) act(exact.run);
+      if (!e.repeat || exact.repeat) {
+        const again = exact === lastRun;
+        lastRun = exact;
+        act(() => exact.run(again));
+      }
     } else if (longer.length) {
       e.preventDefault();
       wait(seq, longer);
@@ -2241,9 +2391,9 @@ function start() {
       ["Click a function's box", "Check it off, or the whole selection if it is selected. A package's box checks off its functions."],
       ['<kbd>Shift</kbd>-click, <kbd>Shift</kbd>-drag', 'Add functions to the selection, or take them out. Shift-click a package for all of its functions. Everything outside the selection fades.'],
       ['Click the background', 'Close the card, else clear the cursor, else the selection.'],
-      ['Hold <kbd>Shift</kbd>', `Hide new calls (green), or hold <kbd>${MOD}</kbd>&thinsp;<kbd>Shift</kbd> to hide removed calls (red). While you point at a function or package, the fading follows only the calls still shown.`],
+      ['Hold <kbd>Shift</kbd>', `See the graph before the change: new functions and calls (green) hide. Hold <kbd>${MOD}</kbd>&thinsp;<kbd>Shift</kbd> to see it after: removed ones (red) hide. Shift with a key or a click hides nothing. While you point at a function or package, the fading follows only what is still shown.`],
       ['Wheel', 'Zoom; <kbd>Ctrl</kbd>+wheel pans. In trackpad mode (under View), scrolling pans and pinching zooms.'],
-      ['Drag', "Move a function or package, or pan the graph. Drag a source card's side to resize it; double-click the side to reset."],
+      ['Drag', "Move a function or package, or pan the graph. Dragging a selected function moves the whole selection. Drag a source card's sides or its far edge to resize it; double-click the edge to reset."],
     ].map(([dt, dd]) => [html('dt', dt), html('dd', dd)])));
     parts.push(el('h3', 'Walkthrough'), html('p', 'An agent can write a tour of this change to <code>walkthrough.js</code>, next to this page; <code>AGENTS.md</code> there says how. Reload the page, and the map icon in the activity bar opens it.'));
     $('usage-body').replaceChildren(...parts);
@@ -2334,8 +2484,7 @@ function start() {
     walkNote.hidden = !lines.length;
     return all.not('.hidden');
   }
-  // Selects the page's functions, clears the cursor and centers them,
-  // closer in than Center would for one or two.
+  // Selects the page's functions, clears the cursor and centers them.
   function showPage() {
     const v = pageNote();
     act(() => {

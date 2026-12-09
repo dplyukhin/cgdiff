@@ -32,5 +32,5 @@ cgdiff prints where it wrote `viewer.html`; open it in a browser.
 Any coding agent can write a walkthrough without the skill: point it at the
 output directory and ask for one. The `AGENTS.md` there tells it how: it fills
 in `walkthrough.js` with pages of Markdown, each naming the functions to center
-the graph on. Reload the viewer, and the map icon in the bar on the left opens
-the pages.
+the graph on. Reload the viewer (the `r` key does), and the map icon in the bar
+on the left opens the pages.
